@@ -1,5 +1,5 @@
 #!/bin/bash
-# 在 Mac／Linux 上用專案內的 zig（.tools/zig）交叉編譯 Windows 版。產物：build/keymapper-pc.exe
+# 在 Mac／Linux 上用专案内的 zig（.tools/zig）交叉编译 Windows 版。产物：build/keymapper-pc.exe
 set -e
 cd "$(dirname "$0")"
 ROOT=..

@@ -1,4 +1,4 @@
-# 和預設的單一程式分區相同（NVS 位置不變，板上的鍵位保留），只把程式區從 1MB 加大到 3MB 放 Wi-Fi 和網頁
+# 和预设的单一程式分区相同（NVS 位置不变，板上的键位保留），只把程式区从 1MB 加大到 3MB 放 Wi-Fi 和网页
 # Name,   Type, SubType, Offset,  Size
 nvs,      data, nvs,     0x9000,  0x6000,
 phy_init, data, phy,     0xf000,  0x1000,

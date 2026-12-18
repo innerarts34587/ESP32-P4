@@ -3,7 +3,7 @@ package com.diy.keymapper;
 import java.io.File;
 import java.nio.file.Files;
 
-/** 給 tests/update_test.py 叫：open <檔案> <公鑰…>、fetch <網址> <存到> <大小>。成功印 OK，失敗印 NO 和原因。 */
+/** 给 tests/update_test.py 叫：open <档案> <公钥…>、fetch <网址> <存到> <大小>。成功印 OK，失败印 NO 和原因。 */
 public class UpdateCheck {
     public static void main(String[] a) throws Exception {
         Fetch.pause = 20;

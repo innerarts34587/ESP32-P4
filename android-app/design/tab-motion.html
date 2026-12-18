@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>分頁切換動效</title>
+<title>分页切换动效</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -30,7 +30,7 @@
   .cell.sel .frame { box-shadow: 0 0 0 3px #5b8cff, 0 16px 40px #000; }
   .frame { width: 216px; height: 468px; border-radius: 26px; overflow: hidden; position: relative; box-shadow: 0 0 0 2px #2a2b31, 0 16px 40px #000; }
 
-  /* 手機：393 × 852 dp，縮小顯示 */
+  /* 手机：393 × 852 dp，缩小显示 */
   .phone { position: absolute; left: 0; top: 0; width: 393px; height: 852px; transform-origin: 0 0; overflow: hidden; color: #fff;
            background: #222 url(../res/drawable-nodpi/wallpaper.jpg) center 34% / cover no-repeat; }
   .page { position: absolute; inset: 0; padding: 58px 16px 0; will-change: transform, opacity, filter; }
@@ -54,8 +54,8 @@
 </style>
 </head>
 <body>
-<h1>分頁切換動效</h1>
-<p class="hint">每台手機是一種動效，會自動來回切換「控制 → 遊戲 → 設定 → 遊戲」。點手機下方的標籤列可以自己切，點一台手機選中它，在右邊調參數。動畫用和 APP 一樣的彈簧（反應時間 + 阻尼比，阻尼比 1 = 不回彈）。選好後按「複製參數」貼給 Claude。</p>
+<h1>分页切换动效</h1>
+<p class="hint">每台手机是一种动效，会自动来回切换「控制 → 游戏 → 设定 → 游戏」。点手机下方的标签列可以自己切，点一台手机选中它，在右边调参数。动画用和 APP 一样的弹簧（反应时间 + 阻尼比，阻尼比 1 = 不回弹）。选好后按「复制参数」贴给 Claude。</p>
 
 <div id="top">
   <div id="panel">
@@ -63,11 +63,11 @@
     <div class="desc" id="selDesc"></div>
     <div id="sliders"></div>
     <div class="row">
-      <button id="auto" class="on">自動播放</button>
+      <button id="auto" class="on">自动播放</button>
       <span>速度</span>
       <button data-speed="1" class="on">1×</button><button data-speed="0.5">0.5×</button><button data-speed="0.25">0.25×</button>
-      <button id="reset">恢復預設</button>
-      <button id="copy">複製參數</button>
+      <button id="reset">恢复预设</button>
+      <button id="copy">复制参数</button>
     </div>
     <textarea id="out" readonly></textarea>
   </div>
@@ -75,53 +75,53 @@
 <div id="grid"></div>
 
 <script>
-// ============================================================ 動效
-// p：彈簧值，0 → 1（可能衝過頭）。dir：往右的分頁 = 1，往左 = -1。W：畫面寬度（dp）
+// ============================================================ 动效
+// p：弹簧值，0 → 1（可能冲过头）。dir：往右的分页 = 1，往左 = -1。W：画面宽度（dp）
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const EFFECTS = [
-  { id: 'slide', name: '整頁滑動（現在）', sub: '兩頁一起橫移，結尾略回彈',
-    desc: 'APP 目前的效果：新舊兩頁並排整頁橫移，背景不動，結尾略微衝過頭再回來。',
+  { id: 'slide', name: '整页滑动（现在）', sub: '两页一起横移，结尾略回弹',
+    desc: 'APP 目前的效果：新旧两页并排整页横移，背景不动，结尾略微冲过头再回来。',
     params: { response: .55, damping: .84 },
     apply(s, p, dir, W) { s.in.x = dir * W * (1 - p); s.out.x = -dir * W * p; } },
-  { id: 'parallax', name: '視差推入', sub: '新頁整頁推入，舊頁只退 30% 並淡出',
-    desc: '像 iOS 推入下一頁：新頁從側邊整頁推進來，舊頁只往反方向退一小段並變淡，有前後層次。',
+  { id: 'parallax', name: '视差推入', sub: '新页整页推入，旧页只退 30% 并淡出',
+    desc: '像 iOS 推入下一页：新页从侧边整页推进来，旧页只往反方向退一小段并变淡，有前后层次。',
     params: { response: .5, damping: 1, depth: .3 },
     apply(s, p, dir, W, P) { s.in.x = dir * W * (1 - p); s.out.x = -dir * W * P.depth * p; s.out.a = clamp(1 - p, 0, 1); } },
-  { id: 'slideFade', name: '短距滑入淡入', sub: '只移動一小段，同時交叉淡化',
-    desc: '新舊頁只橫移一小段距離（預設 48dp），同時交叉淡化。動作小、看起來輕盈，不會整個畫面晃。',
+  { id: 'slideFade', name: '短距滑入淡入', sub: '只移动一小段，同时交叉淡化',
+    desc: '新旧页只横移一小段距离（预设 48dp），同时交叉淡化。动作小、看起来轻盈，不会整个画面晃。',
     params: { response: .4, damping: .9, distance: 48 },
     apply(s, p, dir, W, P) { const q = clamp(p, 0, 1); s.in.x = dir * P.distance * (1 - p); s.in.a = q; s.out.x = -dir * P.distance * p; s.out.a = clamp(1 - q * 1.6, 0, 1); } },
-  { id: 'fadeScale', name: '淡入縮放', sub: '舊頁縮小淡出，新頁從略大縮回',
-    desc: '不分左右方向：舊頁縮小 4% 淡出，新頁從 104% 縮回 100% 淡入。像 iOS 打開 App 的感覺，很安靜。',
+  { id: 'fadeScale', name: '淡入缩放', sub: '旧页缩小淡出，新页从略大缩回',
+    desc: '不分左右方向：旧页缩小 4% 淡出，新页从 104% 缩回 100% 淡入。像 iOS 打开 App 的感觉，很安静。',
     params: { response: .35, damping: 1, scale: .04 },
     apply(s, p, dir, W, P) { const q = clamp(p, 0, 1); s.out.a = 1 - q; s.out.s = 1 - P.scale * p; s.in.a = q; s.in.s = 1 + P.scale * (1 - p); } },
-  { id: 'blur', name: '景深模糊', sub: '舊頁模糊退後，新頁從模糊對焦',
-    desc: '舊頁一邊縮小一邊模糊淡出，新頁從模糊中對焦出現，像相機換焦點。Android 12 以上才有模糊，舊系統只剩淡入縮放。',
+  { id: 'blur', name: '景深模糊', sub: '旧页模糊退后，新页从模糊对焦',
+    desc: '旧页一边缩小一边模糊淡出，新页从模糊中对焦出现，像相机换焦点。Android 12 以上才有模糊，旧系统只剩淡入缩放。',
     params: { response: .45, damping: 1, blur: 12, scale: .06 },
     apply(s, p, dir, W, P) { const q = clamp(p, 0, 1); s.out.a = 1 - q; s.out.s = 1 - P.scale * p; s.out.b = P.blur * q; s.in.a = q; s.in.s = 1 + P.scale * .5 * (1 - p); s.in.b = P.blur * (1 - q); } },
-  { id: 'stagger', name: '卡片逐個升起', sub: '舊頁淡出，新頁的卡片一張接一張浮上來',
-    desc: '舊頁快速淡出；新頁的標題和卡片依序從下方浮上來（每張延遲一點），有彈性。內容多時最生動。',
+  { id: 'stagger', name: '卡片逐个升起', sub: '旧页淡出，新页的卡片一张接一张浮上来',
+    desc: '旧页快速淡出；新页的标题和卡片依序从下方浮上来（每张延迟一点），有弹性。内容多时最生动。',
     params: { response: .5, damping: .8, distance: 28, delay: 40 },
     stagger: true,
     apply(s, p, dir, W, P) { s.out.a = clamp(1 - p * 2.2, 0, 1); s.out.y = -8 * clamp(p, 0, 1); } },
-  { id: 'zoom', name: '縮放推入', sub: '新頁從遠處放大進來，舊頁放大消失',
-    desc: '不分方向：新頁從 90% 放大到 100%，舊頁放大到 108% 同時淡出，像穿過舊頁進到新頁。',
+  { id: 'zoom', name: '缩放推入', sub: '新页从远处放大进来，旧页放大消失',
+    desc: '不分方向：新页从 90% 放大到 100%，旧页放大到 108% 同时淡出，像穿过旧页进到新页。',
     params: { response: .45, damping: .85, scale: .1 },
     apply(s, p, dir, W, P) { const q = clamp(p, 0, 1); s.in.s = 1 - P.scale * (1 - p); s.in.a = q; s.out.s = 1 + P.scale * .8 * p; s.out.a = clamp(1 - q * 1.5, 0, 1); } },
-  { id: 'none', name: '直接切換', sub: '沒有換頁動畫，只有標籤列透鏡滑動',
-    desc: 'iOS 原生標籤列的做法：內容直接換掉，動感只留給下方標籤列的透鏡。最快、最不干擾。',
+  { id: 'none', name: '直接切换', sub: '没有换页动画，只有标签列透镜滑动',
+    desc: 'iOS 原生标签列的做法：内容直接换掉，动感只留给下方标签列的透镜。最快、最不干扰。',
     params: {},
     apply(s, p) { } },
 ];
-const LABELS = { response: ['反應時間', .15, 1.2, .01, 's'], damping: ['阻尼比', .4, 1.2, .01, ''], depth: ['舊頁退後比例', 0, 1, .05, '%'],
-  distance: ['移動距離', 0, 120, 2, 'dp'], scale: ['縮放幅度', 0, .2, .005, '%'], blur: ['模糊', 0, 30, 1, 'dp'], delay: ['每張延遲', 0, 120, 5, 'ms'] };
+const LABELS = { response: ['反应时间', .15, 1.2, .01, 's'], damping: ['阻尼比', .4, 1.2, .01, ''], depth: ['旧页退后比例', 0, 1, .05, '%'],
+  distance: ['移动距离', 0, 120, 2, 'dp'], scale: ['缩放幅度', 0, .2, .005, '%'], blur: ['模糊', 0, 30, 1, 'dp'], delay: ['每张延迟', 0, 120, 5, 'ms'] };
 const DEFAULTS = Object.fromEntries(EFFECTS.map(e => [e.id, { ...e.params }]));
 let params = JSON.parse(JSON.stringify(DEFAULTS));
 try { const s = JSON.parse(localStorage.getItem('tab-motion')); if (s) for (const k in params) Object.assign(params[k], s.params?.[k] || {}); } catch (e) {}
 let selected = localStorage.getItem('tab-motion-sel') || 'slide';
 let speed = 1, auto = true;
 
-// ============================================================ 彈簧（和 Spring.java 相同的積分）
+// ============================================================ 弹簧（和 Spring.java 相同的积分）
 class Spring {
   constructor(response, damping, out) { this.set(response, damping); this.out = out; this.v = 0; this.x = 0; this.t = 0; this.done = null; }
   set(response, damping) { const w = 2 * Math.PI / response; this.k = w * w; this.c = 2 * damping * w; }
@@ -145,19 +145,19 @@ function frame(now) {
 requestAnimationFrame(frame);
 function run(s, target, done) { s.t = target; s.done = done || null; live.add(s); }
 
-// ============================================================ 手機
+// ============================================================ 手机
 const PAGES = [
-  `<div class="title">鍵鼠映射</div>
-   <div class="card"><b>全部連線正常</b><small>映射中，可以進入遊戲。</small><br><span class="pill">鍵鼠</span><span class="pill">S3-A</span><span class="pill">S3-B</span><span class="pill">手機</span></div>
-   <div class="card"><b>射擊遊戲</b><div class="map"><i style="left:60px;top:70px;border:2px solid #6fdc8c;background:none;width:30px;height:30px"></i><i style="left:230px;top:30px"></i><i style="left:262px;top:62px"></i><i style="left:210px;top:84px"></i></div></div>
-   <div class="btn">啟動懸浮球</div>`,
-  `<div class="title">遊戲</div>
-   <div class="card" style="padding:6px 16px"><div class="rowi"><span>我的遊戲<br><small>7 個按鍵</small></span><span>⚙︎</span></div><div class="rowi"><span>射擊遊戲<br><small>26 個按鍵・Shift 奔跑</small></span><span>⚙︎</span></div><div class="rowi"><span>賽車<br><small>11 個按鍵</small></span><span>⚙︎</span></div></div>
-   <div class="card"><small>點名稱切換鍵位，點右邊的圖示調整設定。</small></div>`,
-  `<div class="title">設定</div>
-   <div class="card"><div class="rowi"><span>懸浮球大小</span><span>中</span></div><div class="rowi"><span>遊戲游標大小</span><span>中</span></div><div class="rowi"><span>遊戲游標幀率</span><span>120</span></div></div>
-   <div class="card"><div class="rowi"><span>降低透明度</span><span>關</span></div></div>
-   <div class="card" style="padding:6px 20px"><div class="rowi"><span>開始使用</span><span>›</span></div><div class="rowi"><span>遊戲游標</span><span>›</span></div><div class="rowi"><span>多功能按鍵</span><span>›</span></div></div>`,
+  `<div class="title">键鼠映射</div>
+   <div class="card"><b>全部连线正常</b><small>映射中，可以进入游戏。</small><br><span class="pill">键鼠</span><span class="pill">S3-A</span><span class="pill">S3-B</span><span class="pill">手机</span></div>
+   <div class="card"><b>射击游戏</b><div class="map"><i style="left:60px;top:70px;border:2px solid #6fdc8c;background:none;width:30px;height:30px"></i><i style="left:230px;top:30px"></i><i style="left:262px;top:62px"></i><i style="left:210px;top:84px"></i></div></div>
+   <div class="btn">启动悬浮球</div>`,
+  `<div class="title">游戏</div>
+   <div class="card" style="padding:6px 16px"><div class="rowi"><span>我的游戏<br><small>7 个按键</small></span><span>⚙︎</span></div><div class="rowi"><span>射击游戏<br><small>26 个按键・Shift 奔跑</small></span><span>⚙︎</span></div><div class="rowi"><span>赛车<br><small>11 个按键</small></span><span>⚙︎</span></div></div>
+   <div class="card"><small>点名称切换键位，点右边的图示调整设定。</small></div>`,
+  `<div class="title">设定</div>
+   <div class="card"><div class="rowi"><span>悬浮球大小</span><span>中</span></div><div class="rowi"><span>游戏游标大小</span><span>中</span></div><div class="rowi"><span>游戏游标帧率</span><span>120</span></div></div>
+   <div class="card"><div class="rowi"><span>降低透明度</span><span>关</span></div></div>
+   <div class="card" style="padding:6px 20px"><div class="rowi"><span>开始使用</span><span>›</span></div><div class="rowi"><span>游戏游标</span><span>›</span></div><div class="rowi"><span>多功能按键</span><span>›</span></div></div>`,
 ];
 const W = 393;
 const phones = [];
@@ -169,11 +169,11 @@ function makePhone(effect) {
   phone.style.transform = `scale(${216 / 393})`;
   const pages = PAGES.map(h => { const d = document.createElement('div'); d.className = 'page'; d.innerHTML = h; phone.appendChild(d); return d; });
   const dock = document.createElement('div'); dock.className = 'dock';
-  dock.innerHTML = `<div class="lens"></div>` + ['控制', '遊戲', '設定'].map((t, i) => `<div class="tab" style="left:${5 + i * 86}px"><span class="ic">${['⌁', '◉', '☰'][i]}</span>${t}</div>`).join('');
+  dock.innerHTML = `<div class="lens"></div>` + ['控制', '游戏', '设定'].map((t, i) => `<div class="tab" style="left:${5 + i * 86}px"><span class="ic">${['⌁', '◉', '☰'][i]}</span>${t}</div>`).join('');
   phone.appendChild(dock);
   const lens = dock.querySelector('.lens'), tabs = [...dock.querySelectorAll('.tab')];
   const ph = { effect, cell, pages, tab: 0, flip: null, cards: [] };
-  // 標籤列透鏡：和 APP 相同的彈簧 .34 / .78
+  // 标签列透镜：和 APP 相同的弹簧 .34 / .78
   ph.pos = new Spring(.34, .78, v => {
     lens.style.transform = `translateX(${v * 86}px) scaleX(${1 + Math.min(.16, Math.abs(ph.pos.v) * .025)})`;
     const n = clamp(Math.round(v), 0, 2);
@@ -214,7 +214,7 @@ function show(ph, k) {
     style(inEl, s.in); style(outEl, s.out);
   });
   ph.flip.out(0);
-  if (e.stagger) {                                  // 新頁每個區塊各自一個彈簧，依序啟動
+  if (e.stagger) {                                  // 新页每个区块各自一个弹簧，依序启动
     [...inEl.children].forEach((c, i) => {
       const s = new Spring(P.response, P.damping, v => style(c, { y: P.distance * (1 - v), a: clamp(v * 1.4, 0, 1), s: .97 + .03 * v }));
       s.out(0);
@@ -245,7 +245,7 @@ function select(id) {
     inp.oninput = () => { params[id][k] = +inp.value; val.textContent = fmt(+inp.value); save(); };
     box.appendChild(l);
   }
-  if (!Object.keys(params[id]).length) box.innerHTML = '<div class="desc">這個效果沒有參數。</div>';
+  if (!Object.keys(params[id]).length) box.innerHTML = '<div class="desc">这个效果没有参数。</div>';
   save();
 }
 function save() {
@@ -264,7 +264,7 @@ EFFECTS.forEach(makePhone);
 select(EFFECTS.some(e => e.id === selected) ? selected : 'slide');
 const ORDER = [1, 2, 1, 0];
 let step = 0, wait = 0, prev = performance.now();
-(function tick(now) {                                 // 自動播放：所有手機同時切換，方便比較
+(function tick(now) {                                 // 自动播放：所有手机同时切换，方便比较
   wait += (now - prev) * speed; prev = now;
   if (auto && wait > 1900) { wait = 0; const k = ORDER[step++ % ORDER.length]; phones.forEach(p => show(p, k)); }
   requestAnimationFrame(tick);

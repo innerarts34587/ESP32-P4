@@ -1,26 +1,26 @@
 CONFIG_IDF_TARGET="esp32p4"
-# 標成 4MB：這個值比板子實際的閃存大時，開機檢查不過、一直重啟。比實際小沒關係，固件和鍵位都在前 4MB 內（同 S3）
+# 标成 4MB：这个值比板子实际的闪存大时，开机检查不过、一直重启。比实际小没关系，固件和键位都在前 4MB 内（同 S3）
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
 CONFIG_FREERTOS_HZ=1000
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
-# 晶片 v3.2（2026-12-11 實測），要 ESP-IDF 5.5.3 以上；v1.x 和 v3.x 的固件不能互用
+# 晶片 v3.2（2026-12-11 实测），要 ESP-IDF 5.5.3 以上；v1.x 和 v3.x 的固件不能互用
 # CONFIG_ESP32P4_SELECTS_REV_LESS_V3 is not set
-# 手機：FUSB（全速口）當裝置，對手機來說和 S3-B 一樣
+# 手机：FUSB（全速口）当装置，对手机来说和 S3-B 一样
 CONFIG_TINYUSB_RHPORT_FS=y
 CONFIG_TINYUSB_HID_COUNT=2
 CONFIG_TINYUSB_VENDOR_COUNT=1
-# 鍵鼠：HUSB（高速口）當主機，可經 Hub；電競鍵鼠的配置描述符常超過預設的 256 byte
+# 键鼠：HUSB（高速口）当主机，可经 Hub；电竞键鼠的配置描述符常超过预设的 256 byte
 CONFIG_USB_HOST_HUBS_SUPPORTED=y
 CONFIG_USB_HOST_HUB_MULTI_LEVEL=y
 CONFIG_USB_HOST_CONTROL_TRANSFER_MAX_SIZE=1024
-# 分區表和 S3-B 相同（程式區 3MB，之後放 Wi-Fi 和網頁）
+# 分区表和 S3-B 相同（程式区 3MB，之后放 Wi-Fi 和网页）
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="../touch-side/partitions.csv"
-# 調鍵位模式：FUSB 變成 USB 網卡（usb_net.c）。DHCP 不給 DNS，免得手機拿板子來查網域
+# 调键位模式：FUSB 变成 USB 网卡（usb_net.c）。DHCP 不给 DNS，免得手机拿板子来查网域
 CONFIG_TINYUSB_NET_MODE_NCM=y
 # CONFIG_LWIP_DHCPS_ADD_DNS is not set
-# 擴展塢重置一個口之後，等多久才開始識別上面的鍵鼠。預設 30 ms 是從「下令重置」起算，扣掉重置本身就沒剩多少，
-# 慢一點的鍵鼠、接收器第一步就失敗，驅動還會把那個口關掉（官方 esp-usb #687：30 ms 七次全失敗，100 ms 六次全成功）
+# 扩展坞重置一个口之后，等多久才开始识别上面的键鼠。预设 30 ms 是从「下令重置」起算，扣掉重置本身就没剩多少，
+# 慢一点的键鼠、接收器第一步就失败，驱动还会把那个口关掉（官方 esp-usb #687：30 ms 七次全失败，100 ms 六次全成功）
 CONFIG_USB_HOST_EXT_PORT_RESET_RECOVERY_DELAY_MS=100
-# 直接插在板子上的，同樣給久一點
+# 直接插在板子上的，同样给久一点
 CONFIG_USB_HOST_RESET_RECOVERY_MS=100

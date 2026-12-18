@@ -1,4 +1,4 @@
-// 上板測試版（KM_NO_PHONE）：FUSB 留給電腦看日誌，沒有網頁。
+// 上板测试版（KM_NO_PHONE）：FUSB 留给电脑看日志，没有网页。
 #include "web.h"
 
 void web_start(void) {}

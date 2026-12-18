@@ -1,4 +1,4 @@
-// 真實 usbid_prepare + 可重播亂數，輸出每個模擬裝置給 Android 認板測試。
+// 真实 usbid_prepare + 可重播乱数，输出每个模拟装置给 Android 认板测试。
 #include "usbid.h"
 #include "usb_pairs.h"
 #include <assert.h>

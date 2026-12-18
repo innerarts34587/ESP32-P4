@@ -17,14 +17,14 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 網頁燒錄器的固件庫（chenhaoyue.top/flasher/firmware/manifest.json）：讀清單、下載並核對 SHA-256，存在快取。 */
+/** 网页烧录器的固件库（chenhaoyue.top/flasher/firmware/manifest.json）：读清单、下载并核对 SHA-256，存在快取。 */
 final class Firmware {
     static final String BASE = "https://chenhaoyue.top/flasher/firmware/";
 
     final String id, name, version, description;
-    final String sha256;                                 // 有好幾個檔案時是最後一個（程式）的
-    final int offset;                                    // 整份從哪裡開始寫；P4 的三個檔案會拼成從 0 開始的一整片
-    private final Part[] parts;                          // null = APK 內建的測試固件
+    final String sha256;                                 // 有好几个档案时是最后一个（程式）的
+    final int offset;                                    // 整份从哪里开始写；P4 的三个档案会拼成从 0 开始的一整片
+    private final Part[] parts;                          // null = APK 内建的测试固件
 
     private static final class Part {
         final String path, sha256;
@@ -46,8 +46,8 @@ final class Firmware {
                 cache.delete();
             }
             byte[] d = get(BASE + path, p, size);
-            if (size > 0 && d.length != size) throw new IOException("下載的檔案大小不對，請再試一次");
-            if (!sha(d).equals(sha256)) throw new IOException("下載的檔案校驗不符，請再試一次");
+            if (size > 0 && d.length != size) throw new IOException("下载的档案大小不对，请再试一次");
+            if (!sha(d).equals(sha256)) throw new IOException("下载的档案校验不符，请再试一次");
             try (FileOutputStream o = new FileOutputStream(cache)) { o.write(d); }
             return d;
         }
@@ -66,14 +66,14 @@ final class Firmware {
         offset = whole ? 0 : parts[0].offset;
     }
 
-    /** 測試版 APK 內建的 S3-B 完整固件（build.sh 的 TEST_FW_B 放進去的），不用先傳到伺服器就能給別人試。正式版沒有，回傳 null。 */
+    /** 测试版 APK 内建的 S3-B 完整固件（build.sh 的 TEST_FW_B 放进去的），不用先传到伺服器就能给别人试。正式版没有，回传 null。 */
     static Firmware bundled(Context c) {
         byte[] d;
         try { d = asset(c); } catch (IOException e) { return null; }
         if (d.length < 0x10100) return null;
         int n = 0;
         while (n < 32 && d[0x10030 + n] != 0) n++;         // esp_app_desc_t 在映像的 0x20，版本字串在它的第 16 byte
-        return new Firmware(new String(d, 0x10030, n) + "（內建測試版）", sha(d));
+        return new Firmware(new String(d, 0x10030, n) + "（内建测试版）", sha(d));
     }
 
     private static byte[] asset(Context c) throws IOException {
@@ -88,7 +88,7 @@ final class Firmware {
     private static final String ASSET = "test_b.bin";
 
     private Firmware(String version, String sha256) {
-        id = "esp32-b-test"; name = "S3-B 測試固件"; description = ""; parts = null; whole = false;
+        id = "esp32-b-test"; name = "S3-B 测试固件"; description = ""; parts = null; whole = false;
         this.version = version; this.sha256 = sha256;
         offset = 0;
     }
@@ -96,11 +96,11 @@ final class Firmware {
     /** board = {@link Flash#B}（esp32-b…）、{@link Flash#A}（esp32-a…）或 {@link Flash#P4}（esp32-p4…）。 */
     boolean forBoard(int board) { return id.startsWith(board == Flash.B ? "esp32-b" : board == Flash.A ? "esp32-a" : "esp32-p4"); }
 
-    /** 清單裡給 ESP32-S3（只有一個檔案）和 ESP32-P4 的固件，同一個檔案只留第一個（單板、雙板分頁的 B 是同一個）。 */
+    /** 清单里给 ESP32-S3（只有一个档案）和 ESP32-P4 的固件，同一个档案只留第一个（单板、双板分页的 B 是同一个）。 */
     static List<Firmware> list() throws IOException {
         JSONObject m;
         try { m = new JSONObject(new String(get(BASE + "manifest.json", null, 0), "UTF-8")); }
-        catch (org.json.JSONException e) { throw new IOException("固件清單格式不對"); }
+        catch (org.json.JSONException e) { throw new IOException("固件清单格式不对"); }
         List<Firmware> out = new ArrayList<>();
         JSONArray fw = m.optJSONArray("firmwares");
         for (int i = 0; fw != null && i < fw.length(); i++) {
@@ -133,11 +133,11 @@ final class Firmware {
 
     interface Progress { void set(long done, long total); }
 
-    /** 下載（或從快取拿）並核對大小和 SHA-256。 */
+    /** 下载（或从快取拿）并核对大小和 SHA-256。 */
     byte[] fetch(Context c, Progress p) throws IOException {
         if (parts == null) {
             byte[] d = asset(c);
-            if (!sha(d).equals(sha256)) throw new IOException("內建的固件損壞，請重新安裝 APP");
+            if (!sha(d).equals(sha256)) throw new IOException("内建的固件损坏，请重新安装 APP");
             p.set(d.length, d.length);
             return d;
         }
@@ -150,43 +150,43 @@ final class Firmware {
             data[i] = parts[i].fetch(c, (d, t) -> p.set(done + d, Math.max(total, done + t)));
             before += data[i].length;
         }
-        File[] old = c.getCacheDir().listFiles((dir, n) -> n.startsWith("fw-") && !keep.contains(n));   // 只留這一份
+        File[] old = c.getCacheDir().listFiles((dir, n) -> n.startsWith("fw-") && !keep.contains(n));   // 只留这一份
         if (old != null) for (File f : old) f.delete();
         return whole ? join(data) : data[0];
     }
 
-    /** 好幾個檔案拼成從 0 開始的一整片，中間填 0xFF（和擦除後一樣）。 */
+    /** 好几个档案拼成从 0 开始的一整片，中间填 0xFF（和擦除后一样）。 */
     private byte[] join(byte[][] data) throws IOException {
         Part last = parts[parts.length - 1];
-        if (last.offset > 4 << 20) throw new IOException("固件清單格式不對");
+        if (last.offset > 4 << 20) throw new IOException("固件清单格式不对");
         byte[] img = new byte[last.offset + data[parts.length - 1].length];
         java.util.Arrays.fill(img, (byte) 0xFF);
         int end = 0;
         for (int i = 0; i < parts.length; i++) {
-            if (parts[i].offset < end) throw new IOException("固件清單格式不對");   // 互相蓋到
+            if (parts[i].offset < end) throw new IOException("固件清单格式不对");   // 互相盖到
             System.arraycopy(data[i], 0, img, parts[i].offset, data[i].length);
             end = parts[i].offset + data[i].length;
         }
         return img;
     }
 
-    /** expect = 應該有多大，0 = 不知道（讀清單，最多 4 MB）。伺服器給得太多就中止。 */
+    /** expect = 应该有多大，0 = 不知道（读清单，最多 4 MB）。伺服器给得太多就中止。 */
     static byte[] get(String url, Progress p, int expect) throws IOException {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(10000);
         h.setReadTimeout(15000);
         h.setUseCaches(false);
-        h.setRequestProperty("User-Agent", "CHY-keymapper");   // 預設會帶手機型號
+        h.setRequestProperty("User-Agent", "CHY-keymapper");   // 预设会带手机型号
         try {
             int code = h.getResponseCode();
-            if (code != 200) throw new IOException("伺服器回應 " + code);
+            if (code != 200) throw new IOException("伺服器回应 " + code);
             long total = h.getContentLengthLong() > 0 ? h.getContentLengthLong() : expect;
             ByteArrayOutputStream o = new ByteArrayOutputStream(total > 0 ? (int) total : 1 << 16);
             byte[] buf = new byte[16384];
             try (InputStream in = h.getInputStream()) {
                 for (int n; (n = in.read(buf)) > 0; ) {
                     o.write(buf, 0, n);
-                    if (o.size() > (expect > 0 ? expect : 4 << 20)) throw new IOException("下載的檔案大小不對，請再試一次");
+                    if (o.size() > (expect > 0 ? expect : 4 << 20)) throw new IOException("下载的档案大小不对，请再试一次");
                     if (p != null) p.set(o.size(), total);
                 }
             }

@@ -1,6 +1,6 @@
-// 繪圖工具：彈簧、透鏡參數、配色、文字、圖示。玻璃本身在 main.cpp 用 Direct3D 的像素著色器畫。
+// 绘图工具：弹簧、透镜参数、配色、文字、图示。玻璃本身在 main.cpp 用 Direct3D 的像素著色器画。
 //
-// 彈簧和透鏡移植自 liquid-glass（github.com/bilalgursen/liquid-glass，MIT 授權，Copyright (c) Bilal Gürsen），
+// 弹簧和透镜移植自 liquid-glass（github.com/bilalgursen/liquid-glass，MIT 授权，Copyright (c) Bilal Gürsen），
 // 和 APP 的 Liquid.java 是同一份。
 #include "app.h"
 #include <map>
@@ -174,7 +174,7 @@ IDWriteTextFormat *Gfx::format(float size, int weight)
     auto key = std::make_pair((int)lroundf(size * 10), weight);
     auto it = cache.find(key);
     if (it != cache.end()) return it->second;
-    static const wchar_t *family = nullptr;      // 繁體系統有正黑體；簡體系統通常只有雅黑
+    static const wchar_t *family = nullptr;      // 繁体系统有正黑体；简体系统通常只有雅黑
     if (!family) {
         family = L"Microsoft YaHei UI";
         IDWriteFontCollection *fonts = nullptr;
@@ -235,7 +235,7 @@ float Gfx::para(const std::wstring &s, float x, float top, float width, float si
     return m.height;
 }
 
-// ---------------------------------------------------------------- 圖示：APP 的向量圖（24 × 24），簡單的路徑解析
+// ---------------------------------------------------------------- 图示：APP 的向量图（24 × 24），简单的路径解析
 
 struct IconDef { const char *path; bool fill; float stroke; };
 static const IconDef ICONS[IC_COUNT] = {

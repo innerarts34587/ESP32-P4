@@ -1,9 +1,9 @@
-// 觸控測試固件：ESP32-S3 用原生 USB 口模擬 8 點觸控屏。
-// 每按一次 BOOT 鍵執行下一項測試，不按不會有任何動作。
-//   測試 1  直屏：單指畫一個「厂」字（左上 -> 右上，再回左上 -> 左下）
-//   測試 2  橫屏：同樣的「厂」字，座標按橫屏換算（驗證旋轉）
-//   測試 3  五指同時畫圈（驗證多點觸控）
-//   測試 4  橫屏 FPS 模擬：左手推搖桿 + 右手轉視角 + 第三指連點，並統計回報率
+// 触控测试固件：ESP32-S3 用原生 USB 口模拟 8 点触控屏。
+// 每按一次 BOOT 键执行下一项测试，不按不会有任何动作。
+//   测试 1  直屏：单指画一个「厂」字（左上 -> 右上，再回左上 -> 左下）
+//   测试 2  横屏：同样的「厂」字，座标按横屏换算（验证旋转）
+//   测试 3  五指同时画圈（验证多点触控）
+//   测试 4  横屏 FPS 模拟：左手推摇杆 + 右手转视角 + 第三指连点，并统计回报率
 #include <math.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
@@ -22,7 +22,7 @@ static const char *TAG = "touch";
 #define RID_MAXCOUNT  2
 #define COORD_MAX     32767
 
-// 手機橫屏方向：1 = 手機頂部朝左（最常見），0 = 手機頂部朝右
+// 手机横屏方向：1 = 手机顶部朝左（最常见），0 = 手机顶部朝右
 #define LANDSCAPE_TOP_LEFT 1
 
 // ---------------------------------------------------------------- USB 描述符
@@ -73,7 +73,7 @@ typedef struct __attribute__((packed)) {
     uint8_t count;
 } touch_report_t;
 
-// 1 byte report ID + 報告內容必須放進一個 64 byte 的 Full-Speed 封包
+// 1 byte report ID + 报告内容必须放进一个 64 byte 的 Full-Speed 封包
 _Static_assert(sizeof(touch_report_t) + 1 <= 64, "report too large");
 _Static_assert(sizeof(touch_report_t) + 1 <= CFG_TUD_HID_EP_BUFSIZE, "HID buffer too small");
 
@@ -98,7 +98,7 @@ static const char *string_desc[] = {
 #define CFG_LEN (TUD_CONFIG_DESC_LEN + TUD_HID_DESC_LEN)
 static const uint8_t config_desc[] = {
     TUD_CONFIG_DESCRIPTOR(1, 1, 0, CFG_LEN, 0, 250),
-    // 最後的 1 = 1ms 輪詢，即 1000Hz
+    // 最后的 1 = 1ms 轮询，即 1000Hz
     TUD_HID_DESCRIPTOR(0, 0, HID_ITF_PROTOCOL_NONE, sizeof(report_desc), 0x81, 64, 1),
 };
 
@@ -117,17 +117,17 @@ uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type,
 void tud_hid_set_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type,
                            uint8_t const *buf, uint16_t len) {}
 
-static volatile uint32_t reports_done;   // 手機實際取走的報告數
+static volatile uint32_t reports_done;   // 手机实际取走的报告数
 void tud_hid_report_complete_cb(uint8_t itf, uint8_t const *report, uint16_t len)
 {
     reports_done++;
 }
 
-// ---------------------------------------------------------------- 觸點管理
+// ---------------------------------------------------------------- 触点管理
 
 typedef struct {
     bool down;
-    bool reported;                // 手機目前認為這根手指是按下的
+    bool reported;                // 手机目前认为这根手指是按下的
     uint16_t x, y;
 } finger_t;
 
@@ -140,13 +140,13 @@ static uint16_t to_coord(float v)
     return (uint16_t)lroundf(v * COORD_MAX);
 }
 
-// 直屏座標：0..1，左上角為原點
+// 直屏座标：0..1，左上角为原点
 static void finger_portrait(int id, float x, float y)
 {
     fingers[id] = (finger_t){true, fingers[id].reported, to_coord(x), to_coord(y)};
 }
 
-// 橫屏座標：Android 把觸控屏座標視為直屏方向，所以要先轉回直屏
+// 横屏座标：Android 把触控屏座标视为直屏方向，所以要先转回直屏
 static void finger_landscape(int id, float x, float y)
 {
 #if LANDSCAPE_TOP_LEFT
@@ -158,7 +158,7 @@ static void finger_landscape(int id, float x, float y)
 
 static void finger_up(int id) { fingers[id].down = false; }
 
-// 送出目前狀態。剛抬起的手指會明確送一次 tip=0，避免手機端按鍵卡住。
+// 送出目前状态。刚抬起的手指会明确送一次 tip=0，避免手机端按键卡住。
 static bool flush(void)
 {
     touch_report_t r = {0};
@@ -181,10 +181,10 @@ static bool flush(void)
 static void release_all(void)
 {
     for (int i = 0; i < MAX_CONTACTS; i++) finger_up(i);
-    if (!flush()) ESP_LOGW(TAG, "抬起報告未送出");
+    if (!flush()) ESP_LOGW(TAG, "抬起报告未送出");
 }
 
-// ---------------------------------------------------------------- 測試
+// ---------------------------------------------------------------- 测试
 
 typedef void (*place_fn)(int id, float x, float y);
 
@@ -229,9 +229,9 @@ static void test_fps(void)
     while ((now = esp_timer_get_time() - t0) < 4000000) {
         float t = now / 1e6f;
         float push = t < 0.2f ? t / 0.2f : 1.0f;
-        finger_landscape(0, 0.18f, 0.72f - 0.14f * push);                       // 搖桿向前
-        finger_landscape(1, 0.62f + 0.10f * sinf(t * 2 * (float)M_PI), 0.45f);  // 左右轉視角
-        if ((now / 100000) % 2) finger_landscape(2, 0.88f, 0.62f);              // 開火連點
+        finger_landscape(0, 0.18f, 0.72f - 0.14f * push);                       // 摇杆向前
+        finger_landscape(1, 0.62f + 0.10f * sinf(t * 2 * (float)M_PI), 0.45f);  // 左右转视角
+        if ((now / 100000) % 2) finger_landscape(2, 0.88f, 0.62f);              // 开火连点
         else finger_up(2);
         if (!flush()) break;
         vTaskDelay(1);
@@ -239,7 +239,7 @@ static void test_fps(void)
     float secs = (esp_timer_get_time() - t0) / 1e6f;
     uint32_t n = reports_done - start_reports;
     release_all();
-    ESP_LOGI(TAG, "回報率：%.0f Hz（%lu 份 / %.2f 秒）", n / secs, (unsigned long)n, secs);
+    ESP_LOGI(TAG, "回报率：%.0f Hz（%lu 份 / %.2f 秒）", n / secs, (unsigned long)n, secs);
 }
 
 static void wait_button(void)
@@ -247,7 +247,7 @@ static void wait_button(void)
     while (gpio_get_level(BOOT_BTN) == 0) vTaskDelay(pdMS_TO_TICKS(10));
     vTaskDelay(pdMS_TO_TICKS(30));
     while (gpio_get_level(BOOT_BTN) != 0) vTaskDelay(pdMS_TO_TICKS(10));
-    vTaskDelay(pdMS_TO_TICKS(500));      // 留時間讓手離開
+    vTaskDelay(pdMS_TO_TICKS(500));      // 留时间让手离开
 }
 
 void app_main(void)
@@ -266,22 +266,22 @@ void app_main(void)
         .configuration_descriptor = config_desc,
     };
     ESP_ERROR_CHECK(tinyusb_driver_install(&cfg));
-    ESP_LOGI(TAG, "就緒，按 BOOT 鍵開始測試");
+    ESP_LOGI(TAG, "就绪，按 BOOT 键开始测试");
 
     for (int test = 0;; test = (test + 1) % 4) {
         wait_button();
         if (!tud_mounted()) {
-            ESP_LOGW(TAG, "手機尚未識別 USB 裝置");
-            test = (test + 3) % 4;       // 停在同一項
+            ESP_LOGW(TAG, "手机尚未识别 USB 装置");
+            test = (test + 3) % 4;       // 停在同一项
             continue;
         }
-        ESP_LOGI(TAG, "測試 %d", test + 1);
+        ESP_LOGI(TAG, "测试 %d", test + 1);
         switch (test) {
         case 0: draw_corner(finger_portrait); break;
         case 1: draw_corner(finger_landscape); break;
         case 2: test_five_fingers(); break;
         case 3: test_fps(); break;
         }
-        ESP_LOGI(TAG, "測試 %d 結束", test + 1);
+        ESP_LOGI(TAG, "测试 %d 结束", test + 1);
     }
 }

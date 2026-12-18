@@ -30,7 +30,7 @@ void kmlink_encode(const kmlink_state_t *s, uint8_t o[KMLINK_FRAME_LEN])
     put16(&o[20], crc16(&o[2], 18));
 }
 
-// 丟掉開頭 skip 個 byte，再對齊到下一個可能的 sync
+// 丢掉开头 skip 个 byte，再对齐到下一个可能的 sync
 static void resync(kmlink_rx_t *rx, uint8_t skip)
 {
     uint8_t i = skip;

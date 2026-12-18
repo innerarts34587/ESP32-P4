@@ -39,7 +39,7 @@ bool kbd_parse_descriptor(const uint8_t *d, size_t len, kbd_layout_t *out)
         case 0x08: if (nu < MAX_USAGES) usages[nu++] = full; break;
         case 0x18: umin = full; range = true; break;
         case 0x28: umax = full; range = true; break;
-        case 0xA0:                                          // Collection：只看鍵盤、小鍵盤
+        case 0xA0:                                          // Collection：只看键盘、小键盘
             depth++;
             if (v == 1 && nu && (usages[0] == 0x00010006 || usages[0] == 0x00010007) && !inside) inside = depth;
             main_item = true;
@@ -96,9 +96,9 @@ bool kbd_decode(const kbd_layout_t *m, const uint8_t *d, size_t len, uint8_t *mo
         any = true;
         if (f->array) {
             see_keys = true;
-            for (int k = 0; k < f->count && f->bit / 8 + k < (int)len; k++) {       // 8 位元的陣列都在整數 byte 上
+            for (int k = 0; k < f->count && f->bit / 8 + k < (int)len; k++) {       // 8 位元的阵列都在整数 byte 上
                 const int u = d[f->bit / 8 + k] + f->usage;
-                if (u == 1) rollover = true;                                          // 按太多鍵
+                if (u == 1) rollover = true;                                          // 按太多键
                 else if (u >= 4 && u < MODS && n < 6) nk[n++] = u;
             }
         } else for (int k = 0; k < f->count; k++) {

@@ -15,13 +15,13 @@ bool mouse_parse_descriptor(const uint8_t *d, size_t len, mouse_layout_t *out)
     uint32_t usages[MAX_USAGES], umin = 0, umax = 0;
     int nu = 0;
     bool has_range = false;
-    struct { uint8_t id; uint32_t bits; } pos[MAX_REPORTS] = {0};   // 每個 Report ID 各自的位元位置
+    struct { uint8_t id; uint32_t bits; } pos[MAX_REPORTS] = {0};   // 每个 Report ID 各自的位元位置
     int npos = 0;
     mouse_layout_t cur = {0};
 
     for (size_t i = 0; i < len;) {
         uint8_t h = d[i++];
-        if (h == 0xFE) {                              // long item，略過
+        if (h == 0xFE) {                              // long item，略过
             if (i + 1 >= len) break;
             i += 2 + (size_t)d[i];
             continue;
@@ -46,7 +46,7 @@ bool mouse_parse_descriptor(const uint8_t *d, size_t len, mouse_layout_t *out)
         case 0x18: umin = n == 4 ? v : (g.page << 16 | v); has_range = true; break;
         case 0x28: umax = n == 4 ? v : (g.page << 16 | v); has_range = true; break;
 
-        case 0xA0:                                    // Collection（Mouse = 0x00010002，部分接收器／軌跡球用 Pointer = 0x00010001）
+        case 0xA0:                                    // Collection（Mouse = 0x00010002，部分接收器／轨迹球用 Pointer = 0x00010001）
             depth++;
             if (v == 1 && nu > 0 && (usages[0] == 0x00010002 || usages[0] == 0x00010001) && !mouse_depth) mouse_depth = depth;
             nu = 0; has_range = false; umin = umax = 0;
@@ -72,7 +72,7 @@ bool mouse_parse_descriptor(const uint8_t *d, size_t len, mouse_layout_t *out)
             bool constant = v & 1, variable = v & 2, relative = v & 4;
 
             if (mouse_depth && !constant && variable && g.report_size <= 32) {
-                // 已有 X/Y 後，其他 Report ID 的欄位不屬於同一份報告
+                // 已有 X/Y 后，其他 Report ID 的栏位不属于同一份报告
                 if (!complete(&cur) && cur.report_id != g.report_id) {
                     memset(&cur, 0, sizeof cur);
                     cur.report_id = g.report_id;
@@ -90,7 +90,7 @@ bool mouse_parse_descriptor(const uint8_t *d, size_t len, mouse_layout_t *out)
                         } else if (cur.buttons.size && cur.buttons.size < 8 && g.report_size == 1 &&
                                    u == 0x00090000u + cur.buttons.size + 1 &&
                                    bit == (uint32_t)cur.buttons.bit + cur.buttons.size) {
-                            // 部分滑鼠把左中右鍵（1..3）與側鍵（4..5）拆成兩段連續 Input 宣告
+                            // 部分滑鼠把左中右键（1..3）与侧键（4..5）拆成两段连续 Input 宣告
                             uint32_t tot = (uint32_t)cur.buttons.size + (g.report_count - k);
                             cur.buttons.size = (uint8_t)(tot > 8 ? 8 : tot);
                         } else if (relative && u == 0x00010030 && !cur.x.size) cur.x = f;

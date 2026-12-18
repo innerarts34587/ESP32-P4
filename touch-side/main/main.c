@@ -1,7 +1,7 @@
-// S3-B：從 S3-A 接收鍵鼠狀態，按鍵位設定轉成觸控，經 USB 送給手機。
-// 接線：B GPIO18(RX) <- A GPIO17(TX)，B GPIO17(TX) -> A GPIO18(RX)，GND 相連
-// COM 口（2 Mbps）也接受同樣的 kmlink 幀：Windows 版從這裡送鍵鼠，不用 S3-A。S3-A 在線時優先。
-// P4 單板（p4-single/，定義 KM_SINGLE）：沒有 S3-A，鍵鼠接在同一顆晶片的高速 USB 口（HUSB），手機接全速口（FUSB）。
+// S3-B：从 S3-A 接收键鼠状态，按键位设定转成触控，经 USB 送给手机。
+// 接线：B GPIO18(RX) <- A GPIO17(TX)，B GPIO17(TX) -> A GPIO18(RX)，GND 相连
+// COM 口（2 Mbps）也接受同样的 kmlink 帧：Windows 版从这里送键鼠，不用 S3-A。S3-A 在线时优先。
+// P4 单板（p4-single/，定义 KM_SINGLE）：没有 S3-A，键鼠接在同一颗晶片的高速 USB 口（HUSB），手机接全速口（FUSB）。
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,7 +22,7 @@
 #include "usb_net.h"
 void p4_fusb_to_rom(void);
 #ifndef KM_NO_PHONE
-static void input_restart(void) { p4_net_reboot(p4_net_mode()); }      // 讀鍵鼠的驅動卡死：重新開機，留在原本的模式
+static void input_restart(void) { p4_net_reboot(p4_net_mode()); }      // 读键鼠的驱动卡死：重新开机，留在原本的模式
 #endif
 #endif
 #include "esp_timer.h"
@@ -43,36 +43,36 @@ typedef struct {
     kmlink_rx_t rx;
     kmlink_state_t state;
     uint32_t last_ms;
-    uint32_t max_gap;               // 診斷：兩幀之間的最長間隔，讀取後歸零
+    uint32_t max_gap;               // 诊断：两帧之间的最长间隔，读取后归零
     bool seen;
 } source_t;
 
-// 0 = S3-A（GPIO18；P4 單板是本機 USB 鍵鼠），1 = COM 口（電腦程式，或測試時用電腦模擬輸入）。兩邊都有資料時用 0。
+// 0 = S3-A（GPIO18；P4 单板是本机 USB 键鼠），1 = COM 口（电脑程式，或测试时用电脑模拟输入）。两边都有资料时用 0。
 static source_t sources[2] = {{.port = UART_NUM_1}, {.port = UART_NUM_0}};
-static volatile int8_t active_src = -1;     // 目前用哪個來源，-1 = 都沒有
+static volatile int8_t active_src = -1;     // 目前用哪个来源，-1 = 都没有
 static portMUX_TYPE src_lock = portMUX_INITIALIZER_UNLOCKED;
 
-static SemaphoreHandle_t lock;              // 保護以下設定和映射狀態
+static SemaphoreHandle_t lock;              // 保护以下设定和映射状态
 static profile_t profile;
-static uint8_t raw[PROFILE_MAX_LEN];        // 原始 profile，供 APP 讀回
+static uint8_t raw[PROFILE_MAX_LEN];        // 原始 profile，供 APP 读回
 static uint16_t raw_len;
-static volatile uint8_t revision;           // 每寫入一次加一；開機時隨機，APP 和網頁看到變了就重新讀取
-static volatile uint8_t writer;             // 最後是誰寫入的：EDIT_APP、EDIT_WEB，0 = 不知道
+static volatile uint8_t revision;           // 每写入一次加一；开机时随机，APP 和网页看到变了就重新读取
+static volatile uint8_t writer;             // 最后是谁写入的：EDIT_APP、EDIT_WEB，0 = 不知道
 static mapper_t mapper;
-static panel_map_t ext_map;                 // 外接顯示器鏡像時的座標換算（APP 通知，不存檔）
-static bool ext_on;                         // 有用 ext_map；否則照 profile.rotation 佔滿整面
-static hand_t hand;                         // 輪盤手勢模型（所有遊戲共用），mapper.hand 指向這裡
-static uint8_t hand_raw[HAND_MAX_LEN];      // 原始格式，供網頁讀回
+static panel_map_t ext_map;                 // 外接显示器镜像时的座标换算（APP 通知，不存档）
+static bool ext_on;                         // 有用 ext_map；否则照 profile.rotation 占满整面
+static hand_t hand;                         // 轮盘手势模型（所有游戏共用），mapper.hand 指向这里
+static uint8_t hand_raw[HAND_MAX_LEN];      // 原始格式，供网页读回
 static uint16_t hand_raw_len;
 static bool edit_mode;
 static uint8_t edit_src;                    // EDIT_APP | EDIT_WEB
-static uint32_t web_edit_ms;                // 網頁最後一次要求保持編輯的時間
+static uint32_t web_edit_ms;                // 网页最后一次要求保持编辑的时间
 static volatile bool link_up;
 static volatile uint8_t link_flags, link_diag;
 
 static uint32_t now_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 
-// ---------------------------------------------------------------- 設定
+// ---------------------------------------------------------------- 设定
 
 static bool apply(const uint8_t *d, uint16_t len)
 {
@@ -83,7 +83,7 @@ static bool apply(const uint8_t *d, uint16_t len)
     memcpy(raw, d, len);
     raw_len = len;
     mapper_release(&mapper);
-    mapper.bag_open = 0;                    // 節點換了，背包狀態從「關閉」重新開始
+    mapper.bag_open = 0;                    // 节点换了，背包状态从「关闭」重新开始
     mapper.game_mode = true;
     xSemaphoreGive(lock);
     return true;
@@ -102,22 +102,22 @@ uint8_t app_on_set_profile(uint8_t source, const uint8_t *d, uint16_t len)
         if (err == ESP_OK) err = nvs_commit(h);
         nvs_close(h);
     }
-    ESP_LOGI(TAG, "%s寫入鍵位：%u 個按鍵，存檔 %s", source == EDIT_WEB ? "網頁" : "APP ", profile.node_count, esp_err_to_name(err));
+    ESP_LOGI(TAG, "%s写入键位：%u 个按键，存档 %s", source == EDIT_WEB ? "网页" : "APP ", profile.node_count, esp_err_to_name(err));
     return err == ESP_OK ? 1 : 2;
 }
 
 void app_profile_rev(uint8_t out[2]) { out[0] = revision; out[1] = writer; }
 
-// ---------------------------------------------------------------- 輪盤手勢模型
+// ---------------------------------------------------------------- 轮盘手势模型
 
 static bool apply_hand(const uint8_t *d, uint16_t len)
 {
     xSemaphoreTake(lock, portMAX_DELAY);
-    bool ok = hand_parse(d, len, &hand);    // 不合法時 hand 不變；APP 和網頁可能同時寫，所以整段鎖住
+    bool ok = hand_parse(d, len, &hand);    // 不合法时 hand 不变；APP 和网页可能同时写，所以整段锁住
     if (ok) {
         memcpy(hand_raw, d, len);
         hand_raw_len = len;
-        mapper_release(&mapper);            // 正在走的那段可能指著舊模型的軌跡
+        mapper_release(&mapper);            // 正在走的那段可能指著旧模型的轨迹
     }
     xSemaphoreGive(lock);
     return ok;
@@ -133,7 +133,7 @@ uint8_t app_on_set_hand(uint8_t source, const uint8_t *d, uint16_t len)
         if (err == ESP_OK) err = nvs_commit(h);
         nvs_close(h);
     }
-    ESP_LOGI(TAG, "%s寫入輪盤軌跡：%u 條推出、%u 條轉向，存檔 %s", source == EDIT_WEB ? "網頁" : "APP ", hand.n_push, hand.n_turn, esp_err_to_name(err));
+    ESP_LOGI(TAG, "%s写入轮盘轨迹：%u 条推出、%u 条转向，存档 %s", source == EDIT_WEB ? "网页" : "APP ", hand.n_push, hand.n_turn, esp_err_to_name(err));
     return err == ESP_OK ? 1 : 2;
 }
 
@@ -163,7 +163,7 @@ static void load_hand(void)
     if (nvs_open("keymap", NVS_READONLY, &h) != ESP_OK) return;
     bool ok = nvs_get_blob(h, "hand", buf, &len) == ESP_OK && apply_hand(buf, len);
     nvs_close(h);
-    if (ok) ESP_LOGI(TAG, "已載入輪盤手勢：%u 條推出、%u 條轉向", hand.n_push, hand.n_turn);
+    if (ok) ESP_LOGI(TAG, "已载入轮盘手势：%u 条推出、%u 条转向", hand.n_push, hand.n_turn);
 }
 
 static void load_profile(void)
@@ -179,11 +179,11 @@ static void load_profile(void)
         nvs_close(h);
     }
     revision = (uint8_t)esp_random();
-    if (!ok) mapper.game_mode = false;      // 還沒設定鍵位時不輸出觸控
-    ESP_LOGI(TAG, "%s", ok ? "已載入鍵位" : "沒有鍵位，等待 APP 寫入");
+    if (!ok) mapper.game_mode = false;      // 还没设定键位时不输出触控
+    ESP_LOGI(TAG, "%s", ok ? "已载入键位" : "没有键位，等待 APP 写入");
 }
 
-// 輸出模式：0 = Android（觸控螢幕），1 = iOS（滑鼠+觸控板，手機要開縮放）。存在 NVS "usb"/"ios"，開機時套用
+// 输出模式：0 = Android（触控萤幕），1 = iOS（滑鼠+触控板，手机要开缩放）。存在 NVS "usb"/"ios"，开机时套用
 static bool load_ios(void)
 {
     uint8_t v = 0;
@@ -195,7 +195,7 @@ static bool load_ios(void)
     return v == 1;
 }
 
-// 沿用 fresh 和 rename 的設定。新開關未設定時預設開，不在啟動時寫入 NVS。
+// 沿用 fresh 和 rename 的设定。新开关未设定时预设开，不在启动时写入 NVS。
 static const char *const option_keys[ID_COUNT] = {
     [ID_SERIAL]="fresh", [ID_PRODUCT]="rename", [ID_MAKER]="maker",
     [ID_INTERFACE]="iface", [ID_REVISION]="revision", [ID_PAIR]="pair"
@@ -239,22 +239,22 @@ bool app_set_ios(bool on)
         if (err == ESP_OK) err = nvs_commit(h);
         nvs_close(h);
     }
-    ESP_LOGI(TAG, "輸出模式改為 %s，存檔 %s（重新開機後生效）", on ? "iOS" : "Android", esp_err_to_name(err));
+    ESP_LOGI(TAG, "输出模式改为 %s，存档 %s（重新开机后生效）", on ? "iOS" : "Android", esp_err_to_name(err));
     return err == ESP_OK;
 }
 
-// Windows 程式（COM 口文字指令）或 APP（USB 廠商請求）要求換模式；-1 = 沒有。主迴圈存檔後重新開機
+// Windows 程式（COM 口文字指令）或 APP（USB 厂商请求）要求换模式；-1 = 没有。主回圈存档后重新开机
 static volatile int8_t want_mode = -1;
 static volatile bool want_download;
 
 void app_request_mode(bool ios) { want_mode = ios; }
 void app_request_download(void) { want_download = true; }
 
-// 進 ROM 下載模式（APP 燒錄）：USB 口從 TinyUSB（USB-OTG）換回內建的 USB-Serial-JTAG，
-// 設「強制下載開機」再軟重啟，ROM 就從同一個 USB 口提供下載（作法同 Arduino 的 usb_persist_restart）
+// 进 ROM 下载模式（APP 烧录）：USB 口从 TinyUSB（USB-OTG）换回内建的 USB-Serial-JTAG，
+// 设「强制下载开机」再软重启，ROM 就从同一个 USB 口提供下载（作法同 Arduino 的 usb_persist_restart）
 static void enter_download(void)
 {
-    ESP_LOGI(TAG, "APP 要求燒錄，重新開機進下載模式");
+    ESP_LOGI(TAG, "APP 要求烧录，重新开机进下载模式");
     xSemaphoreTake(lock, portMAX_DELAY);
     mapper_release(&mapper);
     xSemaphoreGive(lock);
@@ -262,7 +262,7 @@ static void enter_download(void)
     usb_disconnect();
     vTaskDelay(pdMS_TO_TICKS(200));
 #if CONFIG_IDF_TARGET_ESP32S3
-    _usb_wrap_ll_enable_bus_clock(false);      // 關掉 USB-OTG 並保持重置（Arduino 的 periph_ll_disable_clk_set_rst）
+    _usb_wrap_ll_enable_bus_clock(false);      // 关掉 USB-OTG 并保持重置（Arduino 的 periph_ll_disable_clk_set_rst）
     SYSTEM.perip_rst_en0.usb_rst = 1;
     CLEAR_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_SW_HW_USB_PHY_SEL | RTC_CNTL_SW_USB_PHY_SEL | RTC_CNTL_USB_PAD_ENABLE);
     CLEAR_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_PHY_SEL);
@@ -270,7 +270,7 @@ static void enter_download(void)
     REG_WRITE(RTC_CNTL_OPTION1_REG, RTC_CNTL_FORCE_DOWNLOAD_BOOT);
     esp_restart();
 #else
-    p4_fusb_to_rom();                       // p4-single/main/fusb_phone.c，不會回來
+    p4_fusb_to_rom();                       // p4-single/main/fusb_phone.c，不会回来
 #endif
 }
 
@@ -280,25 +280,25 @@ static void apply_mode_request(void)
     int8_t m = want_mode;
     if (m < 0) return;
     want_mode = -1;
-    if (m == usb_ios()) { ESP_LOGI(TAG, "要求換成 %s，已經是了", m ? "iOS" : "Android"); return; }
+    if (m == usb_ios()) { ESP_LOGI(TAG, "要求换成 %s，已经是了", m ? "iOS" : "Android"); return; }
     if (!app_set_ios(m)) return;
     xSemaphoreTake(lock, portMAX_DELAY);
     mapper_release(&mapper);
     xSemaphoreGive(lock);
-    ESP_LOGI(TAG, "換輸出模式，重新開機");
+    ESP_LOGI(TAG, "换输出模式，重新开机");
     vTaskDelay(pdMS_TO_TICKS(100));
     usb_disconnect();
     vTaskDelay(pdMS_TO_TICKS(300));
     esp_restart();
 }
 
-// 觸控測試（2026-12-10，查 iOS 視角黏手）：電腦從 COM 口送「#KMTEST 間隔ms」，板子忽略鍵鼠，
-// 用一根手指在手機直放座標從 (0.2, 0.5) 畫到 (0.8, 0.5)，同一段距離分別用 1000、300、100、50、25 ms 走完，
-// 每筆先按住 150 ms、走完停 300 ms 再抬起、間隔 500 ms。位置每「間隔ms」才更新一次（模擬不同的回報率）。
-// 手機上用 ios-latency 的 TouchProbe 看每筆實際收到的距離、移動時間和取樣頻率。
+// 触控测试（2026-12-10，查 iOS 视角黏手）：电脑从 COM 口送「#KMTEST 间隔ms」，板子忽略键鼠，
+// 用一根手指在手机直放座标从 (0.2, 0.5) 画到 (0.8, 0.5)，同一段距离分别用 1000、300、100、50、25 ms 走完，
+// 每笔先按住 150 ms、走完停 300 ms 再抬起、间隔 500 ms。位置每「间隔ms」才更新一次（模拟不同的回报率）。
+// 手机上用 ios-latency 的 TouchProbe 看每笔实际收到的距离、移动时间和取样频率。
 static const uint16_t TEST_MOVE_MS[] = {1000, 300, 100, 50, 25};
 static volatile uint32_t test_start;
-static volatile uint8_t test_step;          // 0 = 沒在測
+static volatile uint8_t test_step;          // 0 = 没在测
 
 static bool test_touch(uint32_t t, touch_t *f)
 {
@@ -315,14 +315,14 @@ static bool test_touch(uint32_t t, touch_t *f)
     return false;
 }
 
-// 視角接力測試：「#KMLOOK 速度」= 1.5 秒內每 ms 往右多送「速度」點滑鼠位移（照鍵位的靈敏度、視角區域、接力規則），
-// 手機上看接力時有沒有「沒有手指在動」的空檔。要接著 S3-A（鍵鼠在線）才會跑映射。
+// 视角接力测试：「#KMLOOK 速度」= 1.5 秒内每 ms 往右多送「速度」点滑鼠位移（照键位的灵敏度、视角区域、接力规则），
+// 手机上看接力时有没有「没有手指在动」的空档。要接著 S3-A（键鼠在线）才会跑映射。
 static volatile uint32_t look_test_start;
 static volatile uint8_t look_test_v;
 static uint16_t look_test_acc;
 
-// COM 口（電腦）送來的文字指令，夾在 kmlink 幀之間：「#KMSET ios=0」或「#KMSET ios=1」，換行結尾。
-// kmlink 幀裡剛好出現整行指令的機率可以忽略；其他 byte 一律丟掉
+// COM 口（电脑）送来的文字指令，夹在 kmlink 帧之间：「#KMSET ios=0」或「#KMSET ios=1」，换行结尾。
+// kmlink 帧里刚好出现整行指令的机率可以忽略；其他 byte 一律丢掉
 typedef struct { char buf[24]; uint8_t len; } cmd_rx_t;
 
 static void cmd_feed(cmd_rx_t *c, uint8_t b)
@@ -335,10 +335,10 @@ static void cmd_feed(cmd_rx_t *c, uint8_t b)
         else if (!strcmp(c->buf, "#KMSET ios=1")) app_request_mode(true);
         else if (!strncmp(c->buf, "#KMTEST ", 8)) {
             int step = atoi(c->buf + 8);
-            if (step >= 1 && step <= 50) { test_start = now_ms(); test_step = step; printf("#KMTEST 開始，每 %d ms 更新一次\n", step); }
+            if (step >= 1 && step <= 50) { test_start = now_ms(); test_step = step; printf("#KMTEST 开始，每 %d ms 更新一次\n", step); }
         } else if (!strncmp(c->buf, "#KMLOOK ", 8)) {
             int v = atoi(c->buf + 8);
-            if (v >= 1 && v <= 100) { look_test_start = now_ms(); look_test_v = v; printf("#KMLOOK 開始，每 ms %d 點\n", v); }
+            if (v >= 1 && v <= 100) { look_test_start = now_ms(); look_test_v = v; printf("#KMLOOK 开始，每 ms %d 点\n", v); }
         }
         c->len = 0;
         return;
@@ -347,10 +347,10 @@ static void cmd_feed(cmd_rx_t *c, uint8_t b)
     c->buf[c->len++] = b;
 }
 
-// iOS 墊底手指的位置（遊戲畫面比例，和鍵位同一個座標），存在 NVS "usb"/"dummy"（x 高 16 位、y 低 16 位）。
-// 網頁上拖動「墊底」標記設定；預設遊戲畫面正上方邊緣
+// iOS 垫底手指的位置（游戏画面比例，和键位同一个座标），存在 NVS "usb"/"dummy"（x 高 16 位、y 低 16 位）。
+// 网页上拖动「垫底」标记设定；预设游戏画面正上方边缘
 static volatile uint16_t dummy_gx = 32768, dummy_gy = 655;
-// iOS 開縮放三指防卡視角抬手檔位（0 關閉／12／18／28／45 ms，預設 18 ms），存在 NVS "usb"/"retap"
+// iOS 开缩放三指防卡视角抬手档位（0 关闭／12／18／28／45 ms，预设 18 ms），存在 NVS "usb"/"retap"
 static volatile uint8_t ios_retap_ms = IOS_LOOK_RETAP_DEFAULT;
 
 static void load_dummy(void)
@@ -379,7 +379,7 @@ bool app_set_retap(uint8_t ms)
         if (err == ESP_OK) err = nvs_commit(h);
         nvs_close(h);
     }
-    ESP_LOGI(TAG, "iOS 三指防卡視角檔位 %u ms，存檔 %s", ms, esp_err_to_name(err));
+    ESP_LOGI(TAG, "iOS 三指防卡视角档位 %u ms，存档 %s", ms, esp_err_to_name(err));
     return err == ESP_OK;
 }
 
@@ -394,7 +394,7 @@ bool app_set_dummy(uint16_t x, uint16_t y)
         if (err == ESP_OK) err = nvs_commit(h);
         nvs_close(h);
     }
-    ESP_LOGI(TAG, "墊底手指位置 %.3f, %.3f，存檔 %s", x / 65535.f, y / 65535.f, esp_err_to_name(err));
+    ESP_LOGI(TAG, "垫底手指位置 %.3f, %.3f，存档 %s", x / 65535.f, y / 65535.f, esp_err_to_name(err));
     return err == ESP_OK;
 }
 
@@ -416,7 +416,7 @@ static void set_edit(uint8_t src)
     edit_mode = on;
     mapper_release(&mapper);
     mapper.game_mode = !on && raw_len;
-    ESP_LOGI(TAG, "編輯模式 %s", on ? "開" : "關");
+    ESP_LOGI(TAG, "编辑模式 %s", on ? "开" : "关");
 }
 
 void app_on_edit(uint8_t source, bool on)
@@ -450,11 +450,11 @@ void app_on_panel(const uint8_t *d, uint16_t len)
     xSemaphoreGive(lock);
 }
 
-// 校準：依序在原始座標點一下，APP 看實際落在畫面哪裡。期間不送映射的觸點
+// 校准：依序在原始座标点一下，APP 看实际落在画面哪里。期间不送映射的触点
 #define PROBE_LEAD 40
 #define PROBE_DOWN 50
 #define PROBE_STEP 100
-static struct { uint32_t start; uint8_t n; float x[4], y[4]; } probe;   // n = 0 沒在校準
+static struct { uint32_t start; uint8_t n; float x[4], y[4]; } probe;   // n = 0 没在校准
 
 void app_on_probe(const uint8_t *d, uint16_t len)
 {
@@ -477,7 +477,7 @@ static void probe_step(uint32_t now, touch_t panel[MAPPER_SLOTS])
     uint32_t t = now - probe.start;
     if ((int32_t)t < PROBE_LEAD) return;
     t -= PROBE_LEAD;
-    if (t >= probe.n * PROBE_STEP) { probe.n = 0; mapper_release(&mapper); return; }    // 還按著的鍵重新按下
+    if (t >= probe.n * PROBE_STEP) { probe.n = 0; mapper_release(&mapper); return; }    // 还按著的键重新按下
     int i = t / PROBE_STEP;
     panel[0] = (touch_t){.down = t % PROBE_STEP < PROBE_DOWN, .x = probe.x[i], .y = probe.y[i]};
 }
@@ -490,7 +490,7 @@ uint8_t app_on_flags(void)
            edit_mode << 3 | mapper.game_mode << 4 | (raw_len ? 32 : 0);
 }
 
-// 懸浮窗在線時才能顯示游標。USB 傳輸在鎖外執行。
+// 悬浮窗在线时才能显示游标。USB 传输在锁外执行。
 static bool cursor_requested;
 static uint32_t cursor_request_ms;
 
@@ -551,7 +551,7 @@ static void open_uart(source_t *s, int baud, int tx, int rx)
     ESP_ERROR_CHECK(uart_driver_install(s->port, 1024, 0, 0, NULL, 0));
     ESP_ERROR_CHECK(uart_param_config(s->port, &cfg));
     ESP_ERROR_CHECK(uart_set_pin(s->port, tx, rx, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
-    // 一幀 22 byte：收到 22 byte 或線路空閒 2 個字元時間就立刻中斷，降低延遲
+    // 一帧 22 byte：收到 22 byte 或线路空闲 2 个字元时间就立刻中断，降低延迟
     ESP_ERROR_CHECK(uart_set_rx_full_threshold(s->port, KMLINK_FRAME_LEN));
     ESP_ERROR_CHECK(uart_set_rx_timeout(s->port, 2));
     xTaskCreatePinnedToCore(rx_task, "rx", 3072, s, 12, NULL, 1);
@@ -561,11 +561,11 @@ static bool get_input(kmlink_state_t *out, uint32_t now)
 {
     bool ok = false;
 #ifdef KM_SINGLE
-    // 本機鍵鼠：插著鍵盤或滑鼠才算有輸入，沒插時讓 COM 口（Windows 程式）接手
+    // 本机键鼠：插著键盘或滑鼠才算有输入，没插时让 COM 口（Windows 程式）接手
     kmlink_state_t local;
     kminput_snapshot(&local);
     local.session = 1;
-    link_diag = local.diag;                 // 沒插鍵鼠時下面不算有輸入，原因要另外帶出去
+    link_diag = local.diag;                 // 没插键鼠时下面不算有输入，原因要另外带出去
     if (local.flags & (KMLINK_F_KEYBOARD | KMLINK_F_MOUSE)) {
         portENTER_CRITICAL(&src_lock);
         sources[0].state = local;
@@ -576,7 +576,7 @@ static bool get_input(kmlink_state_t *out, uint32_t now)
 #endif
     portENTER_CRITICAL(&src_lock);
     for (int i = 0; i < 2 && !ok; i++) {
-        // rx_task 可能剛更新過時間，用有號數比較避免回繞
+        // rx_task 可能刚更新过时间，用有号数比较避免回绕
         if (sources[i].seen && (int32_t)(now - sources[i].last_ms) < KMLINK_TIMEOUT_MS) {
             *out = sources[i].state;
             ok = true;
@@ -606,15 +606,15 @@ static void report_keys(const kmlink_state_t *in, int32_t wheel)
     }
 }
 
-// iOS 只移動時最短 8 ms 送一次（約 125 次/秒，貼近 120 Hz 畫面；按下、抬起照樣立刻送）。
-// 2026-12-10 實測：每 ms 都送時 iPhone 每幀收到 4 或 5 筆、轉動忽快忽慢；8 ms 搭配 3 步補位手感最接近 Android
+// iOS 只移动时最短 8 ms 送一次（约 125 次/秒，贴近 120 Hz 画面；按下、抬起照样立刻送）。
+// 2026-12-10 实测：每 ms 都送时 iPhone 每帧收到 4 或 5 笔、转动忽快忽慢；8 ms 搭配 3 步补位手感最接近 Android
 #define IOS_TOUCH_MS 8
 #ifndef TOUCH_MS_DEFAULT
-#define TOUCH_MS_DEFAULT 0                  // 鍵位沒指定回報率時的最短間隔；2026-12-05 測過 4（250 次/秒），對卡頓沒有幫助
+#define TOUCH_MS_DEFAULT 0                  // 键位没指定回报率时的最短间隔；2026-12-05 测过 4（250 次/秒），对卡顿没有帮助
 #endif
 
-static volatile uint32_t loop_gap;          // 診斷：映射迴圈兩圈之間的最長間隔
-// 診斷（開機後累計，網頁「連線診斷」顯示）：鍵鼠輸入斷線次數、S3-A 重新開機次數、懸浮窗心跳中斷次數、最長斷線時間
+static volatile uint32_t loop_gap;          // 诊断：映射回圈两圈之间的最长间隔
+// 诊断（开机后累计，网页「连线诊断」显示）：键鼠输入断线次数、S3-A 重新开机次数、悬浮窗心跳中断次数、最长断线时间
 static volatile uint32_t diag_drops, diag_a_boots, diag_app_gaps, diag_longest, diag_a_errors;
 
 void app_diag(uint32_t out[6])
@@ -640,20 +640,20 @@ static void map_task(void *arg)
         bool up = get_input(&in, now);
         if (look_test_v) {
             if (now - look_test_start < 1500) look_test_acc += look_test_v;
-            else { look_test_v = 0; printf("#KMLOOK 結束\n"); }
+            else { look_test_v = 0; printf("#KMLOOK 结束\n"); }
         }
-        in.x += look_test_acc;                   // 測試結束後維持同一個偏移，不會多出位移
+        in.x += look_test_acc;                   // 测试结束后维持同一个偏移，不会多出位移
 
         xSemaphoreTake(lock, portMAX_DELAY);
-        if (edit_src & EDIT_WEB && (int32_t)(now - web_edit_ms) > 3000) set_edit(edit_src & ~EDIT_WEB);   // 網頁關掉了
+        if (edit_src & EDIT_WEB && (int32_t)(now - web_edit_ms) > 3000) set_edit(edit_src & ~EDIT_WEB);   // 网页关掉了
         uint32_t heard = now - cursor_request_ms;
-        // iOS 的游標是系統指標，不用懸浮窗
+        // iOS 的游标是系统指标，不用悬浮窗
         mapper.cursor_enabled = (usb_ios() || (cursor_requested && heard < 3000)) && raw_len && !edit_mode;
         if (enabled && !mapper.cursor_enabled && cursor_requested && heard >= 3000) diag_app_gaps++;
         enabled = mapper.cursor_enabled;
-        if (!usb_ios() && (!cursor_requested || heard >= 10000)) mapper.cursor_on = false;   // 懸浮窗真的關了；短暫失聯只先藏起來
+        if (!usb_ios() && (!cursor_requested || heard >= 10000)) mapper.cursor_on = false;   // 悬浮窗真的关了；短暂失联只先藏起来
         if (up != link_up) {
-            ESP_LOGI(TAG, "鍵鼠輸入%s", up ? "已連線" : "斷線，鬆開所有按鍵");
+            ESP_LOGI(TAG, "键鼠输入%s", up ? "已连线" : "断线，松开所有按键");
             link_up = up;
             if (!up) { diag_drops++; down_ms = now; }
             else if (now - down_ms > diag_longest && diag_drops) diag_longest = now - down_ms;
@@ -667,7 +667,7 @@ static void map_task(void *arg)
         link_diag = up ? in.diag : 0;
 #endif
         if (!up) {
-            bool on = mapper.cursor_on;                  // 短暫斷線後游標還在，不用重按切換鍵
+            bool on = mapper.cursor_on;                  // 短暂断线后游标还在，不用重按切换键
             mapper_release(&mapper);
             mapper.cursor_on = on;
             mapper.has_base = false;
@@ -693,7 +693,7 @@ static void map_task(void *arg)
         } else {
             mapper_step(&mapper, &profile, &in, now);
         }
-        if (usb_ios()) {                         // 墊底手指（網頁設定的位置，換算成手機直放座標；副墊底並列在旁）
+        if (usb_ios()) {                         // 垫底手指（网页设定的位置，换算成手机直放座标；副垫底并列在旁）
             float gx0 = dummy_gx / 65535.f, gy0 = dummy_gy / 65535.f;
             float gx1 = gx0 >= 0.08f ? gx0 - 0.04f : gx0 + 0.04f;
             float dx0, dy0, dx1, dy1;
@@ -706,19 +706,19 @@ static void map_task(void *arg)
             if (ext_on) panel_map_apply(&ext_map, mapper.touch[i].x, mapper.touch[i].y, &panel[i].x, &panel[i].y);
             else mapper_to_panel(profile.rotation, mapper.touch[i].x, mapper.touch[i].y, &panel[i].x, &panel[i].y);
         }
-        // Android 不再當普通鼠標和鍵盤（多數遊戲不認），累積的位移直接丟掉；
-        // iOS 游標期間由板端計算絕對座標並經絕對滑鼠送出（支援自訂呼出位置與線性游標靈敏度）
+        // Android 不再当普通鼠标和键盘（多数游戏不认），累积的位移直接丢掉；
+        // iOS 游标期间由板端计算绝对座标并经绝对滑鼠送出（支援自订呼出位置与线性游标灵敏度）
         bool pointer = usb_ios() && mapper.game_mode && mapper.cursor_active && !test_step && !probe.n;
         uint32_t cseq = mapper.cursor_seq;
         float cx = mapper.cursor_x, cy = mapper.cursor_y;
         uint8_t mb = pointer ? mapper.mouse_buttons : 0;
         mapper.mouse_dx = mapper.mouse_dy = mapper.mouse_wheel = 0;
         uint8_t min_ms = usb_ios() ? IOS_TOUCH_MS : profile.touch_ms ? profile.touch_ms : TOUCH_MS_DEFAULT;
-        if (test_step) {                         // 觸控測試：只留一根腳本手指
+        if (test_step) {                         // 触控测试：只留一根脚本手指
             touch_t f;
             for (int i = 0; i < MAPPER_SLOTS; i++) panel[i].down = false;
             if (test_touch(now - test_start, &f)) { panel[0] = f; min_ms = 0; }
-            else { test_step = 0; printf("#KMTEST 結束\n"); }
+            else { test_step = 0; printf("#KMTEST 结束\n"); }
         }
         if (probe.n) { probe_step(now, panel); min_ms = 0; }
         xSemaphoreGive(lock);
@@ -744,45 +744,45 @@ void app_main(void)
     load_profile();
     load_hand();
     const bool ios = load_ios();
-    load_dummy();                           // 只有 iOS 用；P4 的網頁可以先改成 iPhone 再拖墊底位置，所以都要讀
+    load_dummy();                           // 只有 iOS 用；P4 的网页可以先改成 iPhone 再拖垫底位置，所以都要读
     if (ios) {
-        mapper.slot_limit = 6;              // iOS 觸控板 7 指，最後一格留給墊底手指（usb.c）
-        // 接力交接拉長：iOS 新指的按下晚到，舊指太早放開時遊戲會短暫沒有視角手指，轉動一頓一頓（2026-12-09 實測黏手）
+        mapper.slot_limit = 6;              // iOS 触控板 7 指，最后一格留给垫底手指（usb.c）
+        // 接力交接拉长：iOS 新指的按下晚到，旧指太早放开时游戏会短暂没有视角手指，转动一顿一顿（2026-12-09 实测黏手）
         mapper.relay_min = 20;
         mapper.relay_short = 30;
         mapper.relay_long = 45;
-        // 重疊期間新指也跟著動：2026-12-10 TouchProbe 實測 iOS 的接力本身沒有空檔，但新指原地停 38–46 ms；
-        // 遊戲若改跟最新按下的手指，這段轉動就丟了（模擬快甩只剩 52%），同步後 97%
+        // 重叠期间新指也跟著动：2026-12-10 TouchProbe 实测 iOS 的接力本身没有空档，但新指原地停 38–46 ms；
+        // 游戏若改跟最新按下的手指，这段转动就丢了（模拟快甩只剩 52%），同步后 97%
         mapper.relay_follow = true;
-        mapper.catchup_window = 3;          // 起步、換手累積的位移 3 步補完（原本 12 步，iOS 起步慢半拍）
-        mapper.cursor_system = true;        // 遊戲游標用 AssistiveTouch 的系統指標（iPhone 上沒有 APP 畫游標）
+        mapper.catchup_window = 3;          // 起步、换手累积的位移 3 步补完（原本 12 步，iOS 起步慢半拍）
+        mapper.cursor_system = true;        // 游戏游标用 AssistiveTouch 的系统指标（iPhone 上没有 APP 画游标）
     }
 #ifdef KM_NO_PHONE
-    // P4 單板上板測試：不開手機 USB，FUSB 留給電腦看日誌（p4-single/main/hosttest.c）
+    // P4 单板上板测试：不开手机 USB，FUSB 留给电脑看日志（p4-single/main/hosttest.c）
     extern void p4_hosttest_start(void);
     p4_hosttest_start();
-    ESP_LOGW(TAG, "測試模式：不接手機，只讀鍵鼠（鍵鼠接 HUSB）");
+    ESP_LOGW(TAG, "测试模式：不接手机，只读键鼠（键鼠接 HUSB）");
 #else
 #ifdef KM_SINGLE
     extern void p4_fusb_to_phone(void);
-    p4_fusb_to_phone();                     // 手機輸出切到 FUSB 那組腳位（p4-single/main/fusb_phone.c）
+    p4_fusb_to_phone();                     // 手机输出切到 FUSB 那组脚位（p4-single/main/fusb_phone.c）
 #endif
 #ifdef KM_SINGLE
-    if (p4_net_mode()) usb_net_mode(ios);   // 調鍵位模式：USB 網卡和網頁在 web_start 裡啟動
+    if (p4_net_mode()) usb_net_mode(ios);   // 调键位模式：USB 网卡和网页在 web_start 里启动
     else
 #endif
     {
         usb_init(ios, app_usb_options());
-        if (usb_fresh_serial()) ESP_LOGI(TAG, "USB 序號每次插電更換，這次是 %s（重啟原因 %d）", usb_fresh_serial(), esp_reset_reason());
-        ESP_LOGI(TAG, "輸出模式：%s", ios ? "iOS（滑鼠+觸控板，手機要開「輔助使用 → 縮放」）" : "Android（觸控螢幕）");
+        if (usb_fresh_serial()) ESP_LOGI(TAG, "USB 序号每次插电更换，这次是 %s（重启原因 %d）", usb_fresh_serial(), esp_reset_reason());
+        ESP_LOGI(TAG, "输出模式：%s", ios ? "iOS（滑鼠+触控板，手机要开「辅助使用 → 缩放」）" : "Android（触控萤幕）");
         applink_start();
     }
 #endif
 #ifdef KM_SINGLE
 #ifndef KM_NO_PHONE
-    kminput_on_restart(input_restart, 1);   // 重開會讓手機斷一下，只試一次
+    kminput_on_restart(input_restart, 1);   // 重开会让手机断一下，只试一次
 #endif
-    kminput_start(BIT0, 0, NULL);           // 高速口（HUSB）當主機讀鍵鼠；映射每 1 ms 主動讀一次狀態，不用通知
+    kminput_start(BIT0, 0, NULL);           // 高速口（HUSB）当主机读键鼠；映射每 1 ms 主动读一次状态，不用通知
     extern void p4_led_start(bool phone);
 #ifdef KM_NO_PHONE
     p4_led_start(false);
@@ -792,22 +792,22 @@ void app_main(void)
 #else
     open_uart(&sources[0], KMLINK_BAUD, 17, 18);
 #endif
-    // COM 口和 A 板線路一樣用 2 Mbps：Windows 程式從這裡送鍵鼠。開機前的 ROM、bootloader 訊息仍是 115200，
-    // 之後的日誌（含下面的狀態行）都變成 2 Mbps，看日誌要用 idf.py monitor -b 2000000
+    // COM 口和 A 板线路一样用 2 Mbps：Windows 程式从这里送键鼠。开机前的 ROM、bootloader 讯息仍是 115200，
+    // 之后的日志（含下面的状态行）都变成 2 Mbps，看日志要用 idf.py monitor -b 2000000
     open_uart(&sources[1], KMLINK_BAUD, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
     xTaskCreatePinnedToCore(map_task, "map", 4096, NULL, 11, NULL, 1);
-    web_start();                            // 映射先跑起來，Wi-Fi 開機要一點時間
+    web_start();                            // 映射先跑起来，Wi-Fi 开机要一点时间
 
     uint32_t last = 0;
     for (int tick = 0;; tick++) {
         vTaskDelay(pdMS_TO_TICKS(500));
         apply_mode_request();
-        // 給 Windows 程式讀的狀態行（每 0.5 秒）：手機有沒有接上、APP 懸浮窗在不在、用哪個輸入來源、app_on_flags
+        // 给 Windows 程式读的状态行（每 0.5 秒）：手机有没有接上、APP 悬浮窗在不在、用哪个输入来源、app_on_flags
         xSemaphoreTake(lock, portMAX_DELAY);
         bool app = cursor_requested && now_ms() - cursor_request_ms < 3000;
         xSemaphoreGive(lock);
-        // ios=（2026-12 起）：輸出模式 0 Android、1 iOS，Windows 程式的「手機系統」按鈕用；舊版 Windows 程式只讀前四個欄位
-        // fw=（2026-12-14 第 2 版起）：固件版本，見 version.h
+        // ios=（2026-12 起）：输出模式 0 Android、1 iOS，Windows 程式的「手机系统」按钮用；旧版 Windows 程式只读前四个栏位
+        // fw=（2026-12-14 第 2 版起）：固件版本，见 version.h
         printf("#KM phone=%d app=%d src=%d flags=%u ios=%d fw=%lu\n", usb_mounted(), app, active_src, app_on_flags(), usb_ios(), (unsigned long)FW_BUILD);
         if (usb_ios()) usb_pad_dump();
         if (tick & 1) continue;
@@ -819,8 +819,8 @@ void app_main(void)
         portEXIT_CRITICAL(&src_lock);
         uint32_t lg = loop_gap;
         loop_gap = 0;
-        // 有觸控時每秒一行，用來分辨卡頓出在哪一段：鍵鼠輸入 -> 映射 -> USB -> 手機
-        if (n != last) ESP_LOGI(TAG, "觸控 %lu 次/秒（限 %u ms），最長間隔 %lu ms，USB 忙 %lu，新按下 %lu｜鍵鼠幀最長間隔 %lu ms，CRC 錯 %lu｜映射迴圈最長 %lu ms",
+        // 有触控时每秒一行，用来分辨卡顿出在哪一段：键鼠输入 -> 映射 -> USB -> 手机
+        if (n != last) ESP_LOGI(TAG, "触控 %lu 次/秒（限 %u ms），最长间隔 %lu ms，USB 忙 %lu，新按下 %lu｜键鼠帧最长间隔 %lu ms，CRC 错 %lu｜映射回圈最长 %lu ms",
                                 (unsigned long)(n - last), usb_ios() ? IOS_TOUCH_MS : profile.touch_ms ? profile.touch_ms : TOUCH_MS_DEFAULT, (unsigned long)gap, (unsigned long)busy, (unsigned long)downs,
                                 (unsigned long)in_gap, (unsigned long)sources[0].rx.crc_errors, (unsigned long)lg);
         last = n;

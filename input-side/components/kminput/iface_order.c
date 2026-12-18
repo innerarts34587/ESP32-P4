@@ -26,7 +26,7 @@ void iface_have(const iface_info_t *w, const iface_info_t *o, int m, bool *kbd, 
         *kbd |= o[k].kbd;
         *mouse |= o[k].mouse;
     }
-    if (any) { *kbd |= rk; *mouse |= rm; }       // 這個設備已經有一個能用了，其他設備有的就不用再佔通道；一個都還沒有的一定要看
+    if (any) { *kbd |= rk; *mouse |= rm; }       // 这个设备已经有一个能用了，其他设备有的就不用再占通道；一个都还没有的一定要看
 }
 
 int iface_victim(const iface_info_t *w, int rank, const iface_info_t *o, int m)

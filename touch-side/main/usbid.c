@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define MAGIC 0x31444955u                   // "UID1"，改格式時換掉
+#define MAGIC 0x31444955u                   // "UID1"，改格式时换掉
 
 static uint32_t sum(const usbid_rec_t *r)
 {
@@ -35,7 +35,7 @@ void usbid_labels(usbid_labels_t *out, unsigned mask, const usbid_rec_t *r)
     if (mask & ID_BIT(ID_INTERFACE))
         snprintf(out->interface, sizeof out->interface, "Config %02X%02X", r->rnd[2], r->rnd[3]);
     else strcpy(out->interface, "Config");
-    // 只改 1.2x 的最後一位 BCD。APP 和 Windows 透過 FW_BUILD 判斷更新。
+    // 只改 1.2x 的最后一位 BCD。APP 和 Windows 透过 FW_BUILD 判断更新。
     out->revision = 0x0120 + ((mask & ID_BIT(ID_REVISION)) ? 1 + r->rnd[4] % 9 : 0);
 }
 
@@ -99,6 +99,6 @@ void usbid_prepare(usbid_profile_t *out, usbid_state_t *state, unsigned mask, bo
                   mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     char name[USBID_NAME_LEN + 1];
     if (rename) usbid_product(name, &state->product);
-    // 授權前用 P4 後綴區分單板與雙板，授權後核對 0x4E 的板型。
+    // 授权前用 P4 后缀区分单板与双板，授权后核对 0x4E 的板型。
     snprintf(out->product, sizeof out->product, "%s%s", rename ? name : "Input Bridge", p4 ? " P4" : "");
 }

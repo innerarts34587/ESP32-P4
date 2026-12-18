@@ -1,4 +1,4 @@
-// 在編譯後的 P4 頁面上模擬六個開關與 API。網卡模式不應重啟或中斷其餘設定。
+// 在编译后的 P4 页面上模拟六个开关与 API。网卡模式不应重启或中断其余设定。
 const fs = require('fs'), assert = require('assert');
 const html = fs.readFileSync(process.argv[2], 'utf8');
 const web = fs.readFileSync('touch-side/main/web.c', 'utf8');

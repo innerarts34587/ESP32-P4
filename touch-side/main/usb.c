@@ -1,4 +1,4 @@
-// USB 配對由主專案 tools/usb_pairs.py 同步。
+// USB 配对由主专案 tools/usb_pairs.py 同步。
 #include "usb.h"
 #include "applink.h"
 #include "usbid.h"
@@ -16,15 +16,15 @@
 #include "class/hid/hid_device.h"
 
 #define USB_VID 0x303A          // Espressif
-#define USB_PID 0x4010          // 開發用，等專屬 PID 下來再換
-#define USB_PID_IOS 0x4015      // iOS 模式用另一個 PID，免得主機沿用 Android 模式的描述符；描述符改了就換一個（0x4011 = 沒有 Scan Time）
+#define USB_PID 0x4010          // 开发用，等专属 PID 下来再换
+#define USB_PID_IOS 0x4015      // iOS 模式用另一个 PID，免得主机沿用 Android 模式的描述符；描述符改了就换一个（0x4011 = 没有 Scan Time）
 
 #define RID_TOUCH    1
 #define RID_MAXCOUNT 2
 #define KEEPALIVE_MS 20
 
-// Android 模式只報觸控螢幕和 APP 通道。以前還報了鼠標、鍵盤，但早就不送資料，
-// 有些遊戲偵測到鍵鼠會切換操作方式，所以 2026-12-15 拿掉。iOS 模式的鼠標是系統指標，要留著
+// Android 模式只报触控萤幕和 APP 通道。以前还报了鼠标、键盘，但早就不送资料，
+// 有些游戏侦测到键鼠会切换操作方式，所以 2026-12-15 拿掉。iOS 模式的鼠标是系统指标，要留著
 enum { ITF_TOUCH, ITF_APP, ITF_COUNT };
 
 #define FINGER \
@@ -35,7 +35,7 @@ enum { ITF_TOUCH, ITF_APP, ITF_COUNT };
     0x05, 0x01, 0x26, 0xFF, 0x7F, 0x75, 0x10, 0x09, 0x30, 0x81, 0x02, 0x09, 0x31, 0x81, 0x02,   /* X Y */ \
     0xC0
 
-// 與 touch-test 相同，已在手機上實測
+// 与 touch-test 相同，已在手机上实测
 static const uint8_t touch_desc[] = {
     0x05, 0x0D, 0x09, 0x04, 0xA1, 0x01, 0x85, RID_TOUCH,
     FINGER, FINGER, FINGER, FINGER, FINGER, FINGER, FINGER, FINGER,
@@ -43,7 +43,7 @@ static const uint8_t touch_desc[] = {
     0x85, RID_MAXCOUNT, 0x09, 0x55, 0x25, MAPPER_SLOTS, 0x75, 0x08, 0x95, 0x01, 0xB1, 0x02,
     0xC0,
 };
-_Static_assert(MAPPER_SLOTS == 8, "touch_desc 寫死 8 根手指");
+_Static_assert(MAPPER_SLOTS == 8, "touch_desc 写死 8 根手指");
 
 typedef struct __attribute__((packed)) {
     struct __attribute__((packed)) { uint8_t tip, id; uint16_t x, y; } c[MAPPER_SLOTS];
@@ -51,10 +51,10 @@ typedef struct __attribute__((packed)) {
 } touch_report_t;
 
 // ---------------------------------------------------------------- iOS 模式
-// iPhone／iPad 不認觸控螢幕。改用「相對滑鼠 + 觸控板」：手機打開「輔助使用 → 縮放」（保持 1 倍）後，
-// 觸控板的每根手指會變成獨立的觸控點，座標是絕對的、固定在手機直放的方向（和 Android 的觸控螢幕一樣）。
-// 2026-12-09 用 ios-test 在 iPhone 15 Pro Max（iOS 27.2.1）實測：同時 5 指、兩指同動加第三指點按都不中斷。
-// 描述符和 ios-test 的「滑鼠+觸控板」（F2）逐 byte 相同；滑鼠集合留著但不送資料（拿掉它沒有測過）。
+// iPhone／iPad 不认触控萤幕。改用「相对滑鼠 + 触控板」：手机打开「辅助使用 → 缩放」（保持 1 倍）后，
+// 触控板的每根手指会变成独立的触控点，座标是绝对的、固定在手机直放的方向（和 Android 的触控萤幕一样）。
+// 2026-12-09 用 ios-test 在 iPhone 15 Pro Max（iOS 27.2.1）实测：同时 5 指、两指同动加第三指点按都不中断。
+// 描述符和 ios-test 的「滑鼠+触控板」（F2）逐 byte 相同；滑鼠集合留著但不送资料（拿掉它没有测过）。
 #define IOS_FINGERS 7
 #define RID_IOS_MOUSE 1
 #define RID_IOS_PAD   2
@@ -68,7 +68,7 @@ typedef struct __attribute__((packed)) {
     0x75, 0x10, 0x95, 0x02, 0x81, 0x06, \
     0x09, 0x38, 0x15, 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x01, 0x81, 0x06, \
     0xC0, 0xC0
-// 絕對座標滑鼠（Report ID 3）：3 鍵 + X、Y 0..32767；實測 iOS 直屏／橫屏皆自動對齊前景遊戲畫面，用於自訂游標呼出位置與 1:1 線性游標
+// 绝对座标滑鼠（Report ID 3）：3 键 + X、Y 0..32767；实测 iOS 直屏／横屏皆自动对齐前景游戏画面，用于自订游标呼出位置与 1:1 线性游标
 #define IOS_ABS_MOUSE \
     0x05, 0x01, 0x09, 0x02, 0xA1, 0x01, 0x85, RID_IOS_ABS, \
     0x09, 0x01, 0xA1, 0x00, \
@@ -92,7 +92,7 @@ static const uint8_t ios_desc[] = {
     IOS_MOUSE,
     0x05, 0x0D, 0x09, 0x05, 0xA1, 0x01, 0x85, RID_IOS_PAD,
     IOS_FINGER, IOS_FINGER, IOS_FINGER, IOS_FINGER, IOS_FINGER, IOS_FINGER, IOS_FINGER,
-    // Scan Time：這份報告的取樣時間，單位 100 µs，16 bit 循環（和 Windows 精確式觸控板一樣），讓手機用板子的時間算手指速度
+    // Scan Time：这份报告的取样时间，单位 100 µs，16 bit 循环（和 Windows 精确式触控板一样），让手机用板子的时间算手指速度
     0x05, 0x0D, 0x55, 0x0C, 0x66, 0x01, 0x10, 0x15, 0x00, 0x47, 0xFF, 0xFF, 0x00, 0x00, 0x27, 0xFF, 0xFF, 0x00, 0x00,
     0x75, 0x10, 0x95, 0x01, 0x09, 0x56, 0x81, 0x02,
     0x55, 0x00, 0x65, 0x00, 0x45, 0x00,
@@ -106,14 +106,14 @@ typedef struct __attribute__((packed)) {
     uint16_t scan_time;
     uint8_t count;
 } pad_report_t;
-_Static_assert(sizeof(pad_report_t) == 38, "觸控板報告長度要和描述符一致");
+_Static_assert(sizeof(pad_report_t) == 38, "触控板报告长度要和描述符一致");
 
 static bool ios;
-static bool net;               // P4 的調鍵位模式：USB 是網卡，觸點只給網頁顯示，不送出去
+static bool net;               // P4 的调键位模式：USB 是网卡，触点只给网页显示，不送出去
 
 typedef struct __attribute__((packed)) { uint8_t buttons; int16_t x, y; int8_t wheel; } mouse_report_out_t;
 typedef struct __attribute__((packed)) { uint8_t buttons; uint16_t x, y; } abs_mouse_report_t;
-_Static_assert(sizeof(abs_mouse_report_t) == 5, "絕對滑鼠報告長度要和描述符一致");
+_Static_assert(sizeof(abs_mouse_report_t) == 5, "绝对滑鼠报告长度要和描述符一致");
 
 _Static_assert(sizeof(touch_report_t) + 1 <= CFG_TUD_HID_EP_BUFSIZE, "HID buffer too small");
 
@@ -134,16 +134,16 @@ static const uint8_t config_desc[] = {
     TUD_VENDOR_DESCRIPTOR(ITF_APP, 4, 0x03, 0x83, 64),
 };
 
-// iOS 模式只有一個 HID 介面（滑鼠+觸控板），沒有給 APP 的資料通道（iPhone 上沒有 APP）
+// iOS 模式只有一个 HID 介面（滑鼠+触控板），没有给 APP 的资料通道（iPhone 上没有 APP）
 static const uint8_t ios_config_desc[] = {
-    // 耗電宣告和 ios-test 一樣 100 mA：iPhone 對外供電有限，宣告太大可能被拒（「此配件需要太多電量」）
+    // 耗电宣告和 ios-test 一样 100 mA：iPhone 对外供电有限，宣告太大可能被拒（「此配件需要太多电量」）
     TUD_CONFIG_DESCRIPTOR(1, 1, 0, TUD_CONFIG_DESC_LEN + TUD_HID_DESC_LEN, 0, 100),
     TUD_HID_DESCRIPTOR(0, 0, HID_ITF_PROTOCOL_NONE, sizeof(ios_desc), 0x81, 64, 1),
 };
 
 #if TUD_OPT_HIGH_SPEED
-// P4 的 USB 2.0 高速口（2026-12 起，P4 單板）：中斷端點的間隔單位變成 125 µs 微幀，2^(4-1) = 8 微幀 = 1 ms，
-// 和 S3 全速口的回報節奏相同；高速口的 bulk 端點必須是 512 byte。手機若只支援全速，TinyUSB 會改用上面那兩份。
+// P4 的 USB 2.0 高速口（2026-12 起，P4 单板）：中断端点的间隔单位变成 125 µs 微帧，2^(4-1) = 8 微帧 = 1 ms，
+// 和 S3 全速口的回报节奏相同；高速口的 bulk 端点必须是 512 byte。手机若只支援全速，TinyUSB 会改用上面那两份。
 static const uint8_t config_desc_hs[] = {
     TUD_CONFIG_DESCRIPTOR(1, ITF_COUNT, 0, CFG_LEN, 0, 250),
     TUD_HID_DESCRIPTOR(ITF_TOUCH, 0, HID_ITF_PROTOCOL_NONE, sizeof(touch_desc), 0x81, 64, 4),
@@ -181,10 +181,10 @@ static uint8_t board_info[USBID_INFO];
 #define USBID_BOARD 2
 #endif
 
-// 換輸出模式的廠商請求（見 applink.h）。回覆完狀態階段才交給主迴圈，主機先收到成功再看到板子重新開機
+// 换输出模式的厂商请求（见 applink.h）。回复完状态阶段才交给主回圈，主机先收到成功再看到板子重新开机
 bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const *req)
 {
-    if (usbid_query(req->bmRequestType, req->bRequest, req->wValue, req->wIndex, req->wLength))   // 唯讀，不會改任何設定
+    if (usbid_query(req->bmRequestType, req->bRequest, req->wValue, req->wIndex, req->wLength))   // 唯读，不会改任何设定
         return stage == CONTROL_STAGE_SETUP ? tud_control_xfer(rhport, req, board_info, sizeof board_info) : true;
     if (req->bmRequestType_bit.direction == TUSB_DIR_IN) return false;
     bool mode = req->bRequest == USB_REQ_SET_MODE && req->wValue <= 1, dl = req->bRequest == USB_REQ_DOWNLOAD && !req->wValue;
@@ -201,7 +201,7 @@ void tud_hid_report_complete_cb(uint8_t itf, uint8_t const *report, uint16_t len
 }
 uint32_t usb_touch_reports(void) { return touch_reports; }
 
-// 診斷：手指按著時 USB 沒空送出的次數、兩次送出的最長間隔、新按下的手指數；讀取後歸零
+// 诊断：手指按著时 USB 没空送出的次数、两次送出的最长间隔、新按下的手指数；读取后归零
 static volatile uint32_t stat_busy, stat_gap, stat_downs;
 
 void usb_touch_stats(uint32_t *busy, uint32_t *max_gap, uint32_t *downs)
@@ -267,12 +267,12 @@ void usb_disconnect(void)
 
 static uint16_t coord(float v) { return (uint16_t)lroundf((v < 0 ? 0 : v > 1 ? 1 : v) * 32767); }
 
-// iOS：手指固定佔自己那一格（第 i 槽永遠放第 i 格，7 格全送）。
-// 實測緊排（只送按著的手指）也能用，但抬起時座標是 0，觸點會先跳到左上角再放開，遊戲裡會甩一下視角；
-// 固定格在抬起時沿用最後的位置。第 7 格留給墊底手指，映射在 iOS 模式最多用 6 指。
-// 墊底手指：主墊底固定佔最後一格 PAD_DUMMY（映射在 iOS 模式最多用前 6 格）；
-// 當非視角鍵 >=2 且視角指抬起（如先按 W+Q 或大鳥自動抬手期間）時，臨時借用一格空閒按鍵槽放副墊底湊滿 4 指（跳過 iOS 縮放的 3 指攔截），
-// 並在整個多鍵按住期間鎖定墊底不重按，確保後續視角指落下、雙指接力或第 4 鍵放開時，絕不會有新墊底觸點搶走《和平精英》視角控制權。
+// iOS：手指固定占自己那一格（第 i 槽永远放第 i 格，7 格全送）。
+// 实测紧排（只送按著的手指）也能用，但抬起时座标是 0，触点会先跳到左上角再放开，游戏里会甩一下视角；
+// 固定格在抬起时沿用最后的位置。第 7 格留给垫底手指，映射在 iOS 模式最多用 6 指。
+// 垫底手指：主垫底固定占最后一格 PAD_DUMMY（映射在 iOS 模式最多用前 6 格）；
+// 当非视角键 >=2 且视角指抬起（如先按 W+Q 或大鸟自动抬手期间）时，临时借用一格空闲按键槽放副垫底凑满 4 指（跳过 iOS 缩放的 3 指拦截），
+// 并在整个多键按住期间锁定垫底不重按，确保后续视角指落下、双指接力或第 4 键放开时，绝不会有新垫底触点抢走《和平精英》视角控制权。
 #define PAD_DUMMY (IOS_FINGERS - 1)
 static uint16_t dummy_x[2] = {2048, 1884}, dummy_y[2] = {20, 20};
 static bool pad_look_relay = true;
@@ -337,7 +337,7 @@ uint32_t usb_ios_pad_seq(void)
     return pad_sent_seq;
 }
 
-// 診斷：每次手指按下／放開有變化的送出，記下時間和 7 指的按下狀態，主程式每 0.5 秒印成 #PAD 行
+// 诊断：每次手指按下／放开有变化的送出，记下时间和 7 指的按下状态，主程式每 0.5 秒印成 #PAD 行
 #define PAD_LOG_N 128
 static struct { uint32_t ms; uint8_t mask, forced; } pad_log[PAD_LOG_N];
 static volatile uint32_t pad_log_w;
@@ -346,21 +346,21 @@ static uint32_t pad_log_r, pad_merged;
 void usb_pad_dump(void)
 {
     uint32_t w = pad_log_w;
-    if (w - pad_log_r > PAD_LOG_N) { printf("#PAD 漏記 %lu 筆\n", (unsigned long)(w - pad_log_r - PAD_LOG_N)); pad_log_r = w - PAD_LOG_N; }
+    if (w - pad_log_r > PAD_LOG_N) { printf("#PAD 漏记 %lu 笔\n", (unsigned long)(w - pad_log_r - PAD_LOG_N)); pad_log_r = w - PAD_LOG_N; }
     for (; pad_log_r != w; pad_log_r++) {
         const typeof(pad_log[0]) *e = &pad_log[pad_log_r % PAD_LOG_N];
         char b[IOS_FINGERS + 1];
         for (int i = 0; i < IOS_FINGERS; i++) b[i] = e->mask >> i & 1 ? '1' + i : '.';
         b[IOS_FINGERS] = 0;
-        printf("#PAD %lu %s%s\n", (unsigned long)e->ms, b, e->forced ? " 補送放開" : "");
+        printf("#PAD %lu %s%s\n", (unsigned long)e->ms, b, e->forced ? " 补送放开" : "");
     }
-    if (pad_merged) { printf("#PAD 兩次送出之間同一指按放了兩次以上：%lu\n", (unsigned long)pad_merged); pad_merged = 0; }
+    if (pad_merged) { printf("#PAD 两次送出之间同一指按放了两次以上：%lu\n", (unsigned long)pad_merged); pad_merged = 0; }
 }
 
 static bool send_pad(const touch_t t[MAPPER_SLOTS], uint32_t now, uint8_t min_ms)
 {
     static bool seen[IOS_FINGERS];
-    static uint8_t flips[IOS_FINGERS];          // 上次送出後這一指按下／放開變了幾次
+    static uint8_t flips[IOS_FINGERS];          // 上次送出后这一指按下／放开变了几次
     static uint16_t lx[IOS_FINGERS], ly[IOS_FINGERS];
     static pad_report_t prev;
     static uint32_t prev_ms;
@@ -379,8 +379,8 @@ static bool send_pad(const touch_t t[MAPPER_SLOTS], uint32_t now, uint8_t min_ms
     for (int i = 0; i < PAD_DUMMY; i++) {
         if (t[i].down != seen[i]) { seen[i] = t[i].down; if (flips[i] < 255) flips[i]++; }
         down[i] = t[i].down;
-        // 放開還沒送到手機，同一指又按下了；或這一格上一份報告正被副墊底佔用（pad_padded[i]）：
-        // 這一份先送放開，下一份再送按下，否則手機看到的是同一根手指一路拖過去
+        // 放开还没送到手机，同一指又按下了；或这一格上一份报告正被副垫底占用（pad_padded[i]）：
+        // 这一份先送放开，下一份再送按下，否则手机看到的是同一根手指一路拖过去
         if (down[i] && pad_reported[i] && (flips[i] >= 2 || pad_padded[i])) { down[i] = false; forced = true; }
         if (down[i]) {
             lx[i] = pad_coord(t[i].x);
@@ -394,8 +394,8 @@ static bool send_pad(const touch_t t[MAPPER_SLOTS], uint32_t now, uint8_t min_ms
     for (int i = 1; i < first_btn; i++) look_cnt += down[i];
     for (int i = first_btn; i < PAD_DUMMY; i++) key_cnt += down[i];
 
-    // 縮放的三指手勢：畫面上只要剛好 3 指，縮放就把觸控全部取消；同時《和平精英》只要有空白處觸點在視角指之後落下就會搶走視角。
-    // 因此當非視角鍵 >= 2 時，趁視角指未按下（或自動抬手期間 look_cnt == 0）提前落定雙墊底湊成 4 指，並在按住期間全程鎖住不放！
+    // 缩放的三指手势：画面上只要刚好 3 指，缩放就把触控全部取消；同时《和平精英》只要有空白处触点在视角指之后落下就会抢走视角。
+    // 因此当非视角键 >= 2 时，趁视角指未按下（或自动抬手期间 look_cnt == 0）提前落定双垫底凑成 4 指，并在按住期间全程锁住不放！
     down[PAD_DUMMY] = false;
     lx[PAD_DUMMY] = dummy_x[0];
     ly[PAD_DUMMY] = dummy_y[0];
@@ -428,8 +428,8 @@ static bool send_pad(const touch_t t[MAPPER_SLOTS], uint32_t now, uint8_t min_ms
         }
     }
 
-    // 若所有按鍵槽剛放開正要送 Tip=0 導致這 1ms 暫時借不到副墊底格，使總數剛好 = 3（2 鍵 + 主墊底）：
-    // 這一份報告先暫緩主墊底維持 2 指，下一份報告空格釋放完畢再一次落齊雙墊底跳到 4 指，保證永遠不送出 3 指！
+    // 若所有按键槽刚放开正要送 Tip=0 导致这 1ms 暂时借不到副垫底格，使总数刚好 = 3（2 键 + 主垫底）：
+    // 这一份报告先暂缓主垫底维持 2 指，下一份报告空格释放完毕再一次落齐双垫底跳到 4 指，保证永远不送出 3 指！
     int total_down = real + pad[PAD_DUMMY] + (d2_slot >= 0 && pad[d2_slot] ? 1 : 0);
     if (total_down == 3 && pad[PAD_DUMMY]) {
         down[PAD_DUMMY] = pad[PAD_DUMMY] = false;
@@ -443,7 +443,7 @@ static bool send_pad(const touch_t t[MAPPER_SLOTS], uint32_t now, uint8_t min_ms
         was_down |= pad_reported[i];
         any_down |= down[i];
     }
-    if (!any_down && !was_down) { prev = r; memset(flips, 0, sizeof flips); return true; }   // 全部放開，抬起也送過了
+    if (!any_down && !was_down) { prev = r; memset(flips, 0, sizeof flips); return true; }   // 全部放开，抬起也送过了
     if (any_down && !memcmp(&r, &prev, sizeof r) && now - prev_ms < KEEPALIVE_MS) return true;
     if (!tips && now - prev_ms < min_ms) return true;
     r.scan_time = (uint16_t)(esp_timer_get_time() / 100);
@@ -456,11 +456,11 @@ static bool send_pad(const touch_t t[MAPPER_SLOTS], uint32_t now, uint8_t min_ms
     for (int i = 0; i < IOS_FINGERS; i++) {
         if (pad[i] && !pad_padded[i]) pad_dummy_since_ms = now;
         if (down[i] && !pad_reported[i]) stat_downs++;
-        if (flips[i] >= 2 && down[i] == pad_reported[i]) pad_merged++;     // 漏掉一次完整的按放（極短的點擊）
+        if (flips[i] >= 2 && down[i] == pad_reported[i]) pad_merged++;     // 漏掉一次完整的按放（极短的点击）
         mask |= down[i] << i;
         pad_reported[i] = down[i];
         pad_padded[i] = pad[i];
-        flips[i] = !pad[i] && (down[i] != t[i].down);   // 補送放開的那一指，按下還沒送（墊底格不計入真手指翻轉）
+        flips[i] = !pad[i] && (down[i] != t[i].down);   // 补送放开的那一指，按下还没送（垫底格不计入真手指翻转）
     }
     if (tips) {
         const uint32_t w = pad_log_w;
@@ -470,7 +470,7 @@ static bool send_pad(const touch_t t[MAPPER_SLOTS], uint32_t now, uint8_t min_ms
         pad_log_w = w + 1;
     }
     prev = r;
-    prev.scan_time = 0;                         // 比對「有沒有變化」時不算時間
+    prev.scan_time = 0;                         // 比对「有没有变化」时不算时间
     prev_ms = now;
     pad_sent_seq++;
     return true;
@@ -481,11 +481,11 @@ bool usb_send_touch(const touch_t t[MAPPER_SLOTS], uint32_t now, uint8_t min_ms)
     if (net) return true;
     if (ios) return send_pad(t, now, min_ms);
     static bool reported[MAPPER_SLOTS], seen[MAPPER_SLOTS];
-    static uint8_t flips[MAPPER_SLOTS];         // 上次送出後這一指按下／放開變了幾次（同 send_pad）
+    static uint8_t flips[MAPPER_SLOTS];         // 上次送出后这一指按下／放开变了几次（同 send_pad）
     static uint16_t lx[MAPPER_SLOTS], ly[MAPPER_SLOTS];
     static touch_report_t prev;
     static uint32_t prev_ms;
-    if (!tud_mounted()) {                       // 重新插線後手機端沒有任何觸點
+    if (!tud_mounted()) {                       // 重新插线后手机端没有任何触点
         memset(reported, 0, sizeof reported);
         memset(seen, 0, sizeof seen);
         memset(flips, 0, sizeof flips);
@@ -496,13 +496,13 @@ bool usb_send_touch(const touch_t t[MAPPER_SLOTS], uint32_t now, uint8_t min_ms)
     bool any_down = false, tips = false, was_down = false, down[MAPPER_SLOTS];
     for (int i = 0; i < MAPPER_SLOTS; i++) {
         if (t[i].down != seen[i]) { seen[i] = t[i].down; if (flips[i] < 255) flips[i]++; }
-        // USB 忙時放開還沒送出，同一指又按下了：這一份先在原位送放開，下一份再送按下，否則手機看到的是同一根手指一路拖過去
+        // USB 忙时放开还没送出，同一指又按下了：这一份先在原位送放开，下一份再送按下，否则手机看到的是同一根手指一路拖过去
         down[i] = t[i].down && !(reported[i] && flips[i] >= 2);
         tips |= down[i] != reported[i];
         was_down |= reported[i];
         if (!down[i] && !reported[i]) continue;
         if (down[i]) { lx[i] = coord(t[i].x); ly[i] = coord(t[i].y); }
-        r.c[r.count].tip = down[i];             // 剛抬起的手指明確送一次 tip=0，沿用最後送出的位置
+        r.c[r.count].tip = down[i];             // 刚抬起的手指明确送一次 tip=0，沿用最后送出的位置
         r.c[r.count].id = i;
         r.c[r.count].x = lx[i];
         r.c[r.count].y = ly[i];
@@ -511,7 +511,7 @@ bool usb_send_touch(const touch_t t[MAPPER_SLOTS], uint32_t now, uint8_t min_ms)
     }
     if (r.count == 0) { prev = r; memset(flips, 0, sizeof flips); return true; }
     if (any_down && !memcmp(&r, &prev, sizeof r) && now - prev_ms < KEEPALIVE_MS) return true;
-    if (!tips && now - prev_ms < min_ms) return true;            // 限制回報率：只移動時等到間隔到了再送最新位置
+    if (!tips && now - prev_ms < min_ms) return true;            // 限制回报率：只移动时等到间隔到了再送最新位置
     if (!tud_hid_n_ready(ITF_TOUCH) || !tud_hid_n_report(ITF_TOUCH, RID_TOUCH, &r, sizeof r)) {
         if (any_down) stat_busy++;
         return false;
@@ -520,7 +520,7 @@ bool usb_send_touch(const touch_t t[MAPPER_SLOTS], uint32_t now, uint8_t min_ms)
     for (int i = 0; i < MAPPER_SLOTS; i++) {
         if (down[i] && !reported[i]) stat_downs++;
         reported[i] = down[i];
-        flips[i] = down[i] != t[i].down;        // 先送放開的那一指，按下還沒送
+        flips[i] = down[i] != t[i].down;        // 先送放开的那一指，按下还没送
     }
     prev = r;
     prev_ms = now;
@@ -529,7 +529,7 @@ bool usb_send_touch(const touch_t t[MAPPER_SLOTS], uint32_t now, uint8_t min_ms)
 
 static int32_t clamp(int32_t v, int32_t m) { return v < -m ? -m : v > m ? m : v; }
 
-// 只有 iOS 模式有鼠標：遊戲游標用系統指標（AssistiveTouch），和觸控板同一個介面
+// 只有 iOS 模式有鼠标：游戏游标用系统指标（AssistiveTouch），和触控板同一个介面
 bool usb_send_mouse(uint8_t buttons, int32_t dx, int32_t dy)
 {
     static uint8_t prev;
@@ -544,9 +544,9 @@ bool usb_send_mouse(uint8_t buttons, int32_t dx, int32_t dy)
     return true;
 }
 
-#define IOS_ABS_MARGIN 64       // 留約 0.2%（3~4 px）安全邊距，防止在 iPad 上貼死底邊誤拉出 Dock 欄或右下角快速備忘錄
-#define IOS_ABS_NUDGE  48       // 呼出時先微偏約 1.5 pt 再落定，破除 iOS「座標未變不喚醒／不移動圓點」
-#define IOS_ABS_MIN_MS 2        // 純移動限最高 500Hz，預留一半以上端點頻寬給觸控板（邊按 WASD 走位邊舔包不斷觸）
+#define IOS_ABS_MARGIN 64       // 留约 0.2%（3~4 px）安全边距，防止在 iPad 上贴死底边误拉出 Dock 栏或右下角快速备忘录
+#define IOS_ABS_NUDGE  48       // 呼出时先微偏约 1.5 pt 再落定，破除 iOS「座标未变不唤醒／不移动圆点」
+#define IOS_ABS_MIN_MS 2        // 纯移动限最高 500Hz，预留一半以上端点频宽给触控板（边按 WASD 走位边舔包不断触）
 
 static uint16_t abs_coord(float v)
 {
@@ -607,7 +607,7 @@ bool usb_send_ios_cursor(bool active, uint32_t seq, uint8_t buttons, float x, fl
     bool btn_changed = buttons != sent_btn;
     if (!moved && !btn_changed) return true;
 
-    // 照 iOS 實測規則「先送新位置再按」：若座標與新按鍵同拍變化，先移到位、下一拍再按下
+    // 照 iOS 实测规则「先送新位置再按」：若座标与新按键同拍变化，先移到位、下一拍再按下
     uint8_t out_btn = (moved && (buttons & ~sent_btn)) ? sent_btn : buttons;
     if (out_btn == sent_btn && inited && (uint32_t)(now - prev_ms) < IOS_ABS_MIN_MS) return true;
 

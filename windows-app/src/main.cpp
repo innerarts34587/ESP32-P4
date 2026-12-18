@@ -1,10 +1,10 @@
-// 視窗、繪圖和版面。
+// 视窗、绘图和版面。
 //
-// 每一幀分三步：
-//   1. Direct2D 把整個畫面（底、卡片、文字、控件的軌道）畫到一張貼圖；
-//   2. Direct3D 把這張貼圖拷到螢幕，再用像素著色器畫每一片玻璃：讀貼圖算折射、色散、霧面、亮邊（APP 的 AGSL 照搬成 HLSL）；
-//   3. Direct2D 在玻璃上面畫圓鈕的記號、霧面膠囊上的字。
-// 著色器在執行時用系統的 d3dcompiler_47.dll 編譯，失敗時改畫簡化版（霧面加亮邊）。
+// 每一帧分三步：
+//   1. Direct2D 把整个画面（底、卡片、文字、控件的轨道）画到一张贴图；
+//   2. Direct3D 把这张贴图拷到萤幕，再用像素著色器画每一片玻璃：读贴图算折射、色散、雾面、亮边（APP 的 AGSL 照搬成 HLSL）；
+//   3. Direct2D 在玻璃上面画圆钮的记号、雾面胶囊上的字。
+// 著色器在执行时用系统的 d3dcompiler_47.dll 编译，失败时改画简化版（雾面加亮边）。
 #include "app.h"
 #include <d3d11.h>
 #include <dxgi1_2.h>
@@ -18,7 +18,7 @@
 #define D3DCOMPILE_OPTIMIZATION_LEVEL3 (1 << 15)
 #endif
 
-// ================================================================ 記錄
+// ================================================================ 记录
 
 static wchar_t log_path[MAX_PATH];
 
@@ -47,12 +47,12 @@ static LONG WINAPI crashed(EXCEPTION_POINTERS *e)
 {
     HMODULE base = GetModuleHandleW(nullptr);
     void *at = e->ExceptionRecord->ExceptionAddress;
-    trace("當機：例外 0x%08lX，位置 %p（程式內偏移 0x%llX）", e->ExceptionRecord->ExceptionCode, at,
+    trace("当机：例外 0x%08lX，位置 %p（程式内偏移 0x%llX）", e->ExceptionRecord->ExceptionCode, at,
           (unsigned long long)((char *)at - (char *)base));
     wchar_t msg[512];
-    _snwprintf(msg, 511, L"程式發生錯誤（0x%08lX），即將關閉。\n\n請把這個檔案傳給開發者：\n%ls", e->ExceptionRecord->ExceptionCode, log_path);
+    _snwprintf(msg, 511, L"程式发生错误（0x%08lX），即将关闭。\n\n请把这个档案传给开发者：\n%ls", e->ExceptionRecord->ExceptionCode, log_path);
     msg[511] = 0;
-    MessageBoxW(nullptr, msg, L"CHY 鍵鼠映射", MB_ICONERROR);
+    MessageBoxW(nullptr, msg, L"CHY 键鼠映射", MB_ICONERROR);
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
@@ -125,7 +125,7 @@ struct LensCB {
 
 typedef HRESULT(WINAPI *CompileFn)(LPCVOID, SIZE_T, LPCSTR, const D3D_SHADER_MACRO *, ID3DInclude *, LPCSTR, LPCSTR, UINT, UINT, ID3DBlob **, ID3DBlob **);
 
-// ================================================================ 視窗和繪圖資源
+// ================================================================ 视窗和绘图资源
 
 static HWND hwnd;
 static float dp = 1;
@@ -229,11 +229,11 @@ static bool init_gpu()
             dev->CreateVertexShader(vb->GetBufferPointer(), vb->GetBufferSize(), nullptr, &vs);
             dev->CreatePixelShader(pb->GetBufferPointer(), pb->GetBufferSize(), nullptr, &ps);
         } else if (err) {
-            trace("玻璃著色器編譯失敗：%.*s", (int)err->GetBufferSize(), (const char *)err->GetBufferPointer());
+            trace("玻璃著色器编译失败：%.*s", (int)err->GetBufferSize(), (const char *)err->GetBufferPointer());
         }
         for (ID3DBlob *b : {vb, pb, err}) if (b) b->Release();
     } else {
-        trace("找不到 d3dcompiler_47.dll，玻璃改用簡化畫法");
+        trace("找不到 d3dcompiler_47.dll，玻璃改用简化画法");
     }
     D3D11_BUFFER_DESC bd = {sizeof(LensCB), D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0};
     dev->CreateBuffer(&bd, nullptr, &cb);
@@ -252,7 +252,7 @@ static bool init_gpu()
     D3D11_RASTERIZER_DESC rd = {};
     rd.FillMode = D3D11_FILL_SOLID;
     rd.CullMode = D3D11_CULL_NONE;
-    rd.ScissorEnable = TRUE;                     // 每片玻璃各自裁掉標題列以上
+    rd.ScissorEnable = TRUE;                     // 每片玻璃各自裁掉标题列以上
     dev->CreateRasterizerState(&rd, &raster);
     return true;
 }
@@ -299,7 +299,7 @@ static void draw_lenses()
     ctx->PSSetShaderResources(0, 1, &none);
 }
 
-// 沒有著色器時的簡化玻璃：霧面加亮邊
+// 没有著色器时的简化玻璃：雾面加亮边
 static void fallback_lenses()
 {
     if (vs && ps) return;
@@ -314,13 +314,13 @@ static void fallback_lenses()
     }
 }
 
-// ================================================================ 設定（登錄檔）
+// ================================================================ 设定（登录档）
 
 static const wchar_t *REG_KEY = L"Software\\CHY\\KeymapperPC";
 static std::wstring cfg_port;
 static float cfg_scale = 1;
 static bool cfg_block = true;
-static unsigned cfg_stop_mods = MOD_CONTROL | MOD_ALT, cfg_stop_vk = VK_F12;   // 結束（和開始）接管的組合鍵
+static unsigned cfg_stop_mods = MOD_CONTROL | MOD_ALT, cfg_stop_vk = VK_F12;   // 结束（和开始）接管的组合键
 
 static void load_settings()
 {
@@ -354,37 +354,37 @@ static void save_settings()
     RegCloseKey(k);
 }
 
-// ================================================================ 畫面內容
+// ================================================================ 画面内容
 
 static const uint32_t BLUE = 0xFF0A84FF, ORANGE = 0xFFFF9F0A, GREEN = 0xFF30D158, INDIGO = 0xFF5E5CE6, GRAY = 0xFF8E8E93;
 
 static Slide *slide;
 static Widget *port_tabs, *scale_slider, *block_switch, *mode_tabs;
-// 手機系統：按下後到板子回報新模式前顯示「切換中」；10 秒還沒變就放棄（板子沒收到或存檔失敗）
+// 手机系统：按下后到板子回报新模式前显示「切换中」；10 秒还没变就放弃（板子没收到或存档失败）
 static const std::vector<std::wstring> MODE_NAMES = {L"Android", L"iPhone"};
 static int mode_pending = -1;
 static DWORD mode_pending_at;
 static bool mode_failed;
-static std::vector<Widget *> pages[2], bar_widgets;   // 每一頁的控件（內容座標）；標題列上的（視窗座標）
-static int page;                                        // 0 控制、1 燒錄
-static Spring page_pos;                                 // 換頁動畫，跟著 page 走
+static std::vector<Widget *> pages[2], bar_widgets;   // 每一页的控件（内容座标）；标题列上的（视窗座标）
+static int page;                                        // 0 控制、1 烧录
+static Spring page_pos;                                 // 换页动画，跟著 page 走
 static Widget *page_tabs;
-static bool active_bar;                                 // 按住的控件在標題列上
+static bool active_bar;                                 // 按住的控件在标题列上
 static bool win_active = true, mouse_tracking;
 struct CapButton { D2D1_RECT_F r{}; Spring hover, press; bool hot = false, down = false; };
-static CapButton caps[2];                               // 標題列右邊：0 縮小、1 關閉
-// 燒錄頁
+static CapButton caps[2];                               // 标题列右边：0 缩小、1 关闭
+// 烧录页
 static bool fboard_b = true;
 static int fmode = flash::AUTO;
 static Widget *fboard_tabs, *fport_tabs, *fmode_tabs, *fprogress, *fhelp;
 static Slide *fslide;
 static std::vector<PortInfo> fports;
 static std::vector<std::wstring> fport_names;
-static std::wstring fport_choice;                       // 空 = 自動
+static std::wstring fport_choice;                       // 空 = 自动
 static flash::State fs;
 static int fs_last = flash::IDLE;
 static DWORD flist_tried;
-static std::vector<std::wstring> port_names;    // 分段選擇裡的串口（第 0 個是「自動」）
+static std::vector<std::wstring> port_names;    // 分段选择里的串口（第 0 个是「自动」）
 static BoardStatus st;
 static Spring scrolls[2];
 static float scroll_targets[2], content_hs[2];
@@ -409,7 +409,7 @@ static float step_scale(int k) { return .25f * powf(16, k / 100.f); }
 static void refresh_ports()
 {
     std::vector<PortInfo> all = list_ports();
-    port_names = {L"自動"};
+    port_names = {L"自动"};
     for (auto &p : all) if (p.likely && port_names.size() < 4) port_names.push_back(p.name);
     for (auto &p : all) if (!p.likely && port_names.size() < 4) port_names.push_back(p.name);
     int sel = 0;
@@ -419,7 +419,7 @@ static void refresh_ports()
         else sel = (int)(it - port_names.begin());
     }
     fports = all;
-    fport_names = {L"自動"};
+    fport_names = {L"自动"};
     for (auto &p : all) if (p.rom && fport_names.size() < 4) fport_names.push_back(p.name);
     for (auto &p : all) if (p.likely && !p.rom && fport_names.size() < 4) fport_names.push_back(p.name);
     for (auto &p : all) if (!p.likely && fport_names.size() < 4) fport_names.push_back(p.name);
@@ -436,17 +436,17 @@ static void refresh_ports()
     });
 }
 
-// 組合鍵的每一顆鍵（畫鍵帽用）和整串文字（提示用）
+// 组合键的每一颗键（画键帽用）和整串文字（提示用）
 static std::wstring vk_name(unsigned vk)
 {
     if (vk >= VK_F1 && vk <= VK_F24) return fmt(L"F%u", vk - VK_F1 + 1);
     if ((vk >= '0' && vk <= '9') || (vk >= 'A' && vk <= 'Z')) return std::wstring(1, (wchar_t)vk);
     UINT sc = MapVirtualKeyW(vk, MAPVK_VK_TO_VSC_EX);
     LONG lp = (LONG)((sc & 0xFF) << 16);
-    if ((sc & 0xFF00) == 0xE000) lp |= 1 << 24;          // 方向鍵、Insert、Delete 等擴充鍵
+    if ((sc & 0xFF00) == 0xE000) lp |= 1 << 24;          // 方向键、Insert、Delete 等扩充键
     wchar_t buf[64] = {};
     if (sc && GetKeyNameTextW(lp, buf, 63) > 0) return buf;
-    return fmt(L"鍵 %u", vk);
+    return fmt(L"键 %u", vk);
 }
 
 static std::vector<std::wstring> stop_key_caps()
@@ -467,26 +467,26 @@ static std::wstring stop_key_text()
     return t;
 }
 
-static bool hotkey_ok = true;                   // 全域熱鍵註冊成功（失敗 = 被別的程式占用）
-static bool key_recording;                      // 正在等使用者按新的組合鍵
-static DWORD key_recorded_at;                   // 剛錄完：接下來放開 Alt 時別讓 Windows 打開系統選單
+static bool hotkey_ok = true;                   // 全域热键注册成功（失败 = 被别的程式占用）
+static bool key_recording;                      // 正在等使用者按新的组合键
+static DWORD key_recorded_at;                   // 刚录完：接下来放开 Alt 时别让 Windows 打开系统选单
 
 static void register_hotkey()
 {
     UnregisterHotKey(hwnd, 1);
     hotkey_ok = RegisterHotKey(hwnd, 1, cfg_stop_mods | MOD_NOREPEAT, cfg_stop_vk);
     io::set_stop_key(cfg_stop_mods, cfg_stop_vk);
-    if (!hotkey_ok) trace("註冊熱鍵失敗（mods=%u vk=%u），可能被別的程式占用", cfg_stop_mods, cfg_stop_vk);
+    if (!hotkey_ok) trace("注册热键失败（mods=%u vk=%u），可能被别的程式占用", cfg_stop_mods, cfg_stop_vk);
 }
 
 static void record_key(bool on)
 {
     key_recording = on;
-    if (on) UnregisterHotKey(hwnd, 1);           // 錄製時現在的組合鍵也要能按得到
+    if (on) UnregisterHotKey(hwnd, 1);           // 录制时现在的组合键也要能按得到
     else register_hotkey();
 }
 
-// 「結束接管」那一列：點一下開始錄新的組合鍵
+// 「结束接管」那一列：点一下开始录新的组合键
 struct KeyRow : Widget {
     bool pressed = false;
     float height(Gfx &, float) override { return 0; }
@@ -529,7 +529,7 @@ static void end_capture()
 
 static void build_widgets()
 {
-    slide = make_slide(L"滑動開始接管", L"正在接管", L"接管中", false);
+    slide = make_slide(L"滑动开始接管", L"正在接管", L"接管中", false);
     slide->confirm = [](Slide *s) {
         begin_capture();
         if (io::capturing()) s->success(); else s->unlock();
@@ -545,12 +545,12 @@ static void build_widgets()
         mode_pending = k;
         mode_pending_at = GetTickCount();
         mode_failed = false;
-        io::request_mode(k == 1);               // 計時器 1 每 0.5 秒重畫，逾時會在畫面上恢復
+        io::request_mode(k == 1);               // 计时器 1 每 0.5 秒重画，逾时会在画面上恢复
     });
     pages[0] = {slide, port_tabs, mode_tabs, scale_slider, block_switch, key_row};
 }
 
-// 卡片：圓角 26，裡面的列之間畫分隔線（從文字開始）
+// 卡片：圆角 26，里面的列之间画分隔线（从文字开始）
 struct Card { float l, t, r, b; };
 
 static void row_icon(float l, float cy, Icon ic, uint32_t color)
@@ -570,10 +570,10 @@ static float keycap(const std::wstring &s, float right, float cy)
     return l;
 }
 
-// 訊號鏈：鍵鼠 → 電腦 → 板子 → 手機。每一段 0 = 不知道（虛線）、1 = 通（綠）、2 = 斷（橘色叉）
+// 讯号链：键鼠 → 电脑 → 板子 → 手机。每一段 0 = 不知道（虚线）、1 = 通（绿）、2 = 断（橘色叉）
 static void chain(float l, float r, float top, const int seg[3])
 {
-    static const wchar_t *NAMES[4] = {L"鍵鼠", L"電腦", L"板子", L"手機"};
+    static const wchar_t *NAMES[4] = {L"键鼠", L"电脑", L"板子", L"手机"};
     static const Icon ICS[4] = {IC_KEYBOARD, IC_PC, IC_CHIP, IC_PHONE};
     float b = 46 * dp, step = (r - l - b) / 3, mid = top + b / 2;
     for (int i = 0; i < 4; i++) {
@@ -600,7 +600,7 @@ static float place(Widget *w, float l, float t, float width)
     return h;
 }
 
-// 畫整個畫面（也算出每個控件的位置）。回傳內容高度
+// 画整个画面（也算出每个控件的位置）。回传内容高度
 static float paint_scene(bool draw)
 {
     float pad = 16 * dp, l = pad, r = W - pad, y = 12 * dp;
@@ -608,23 +608,23 @@ static float paint_scene(bool draw)
     int mouse_hz, frames;
     io::rates(&mouse_hz, &frames);
 
-    // ---------------- 狀態卡片
+    // ---------------- 状态卡片
     std::wstring title, detail;
     uint32_t dot;
     int seg[3] = {capturing ? 1 : 0, st.board || st.open ? 1 : 2, st.board ? (st.phone ? 1 : 2) : 0};
-    if (fs.state == flash::RUNNING) { title = L"正在燒錄"; detail = L"燒錄頁正在用串口，燒完會自動連回"; dot = BLUE; }
-    else if (!st.open) { title = L"找不到板子"; detail = L"用 USB 線把板子的 COM 口接到電腦"; dot = g.pal.warn; }
-    else if (!st.board) { title = L"板子沒有回應"; detail = st.port + L" 開著，但沒收到板子的狀態。板子可能是舊版韌體"; dot = g.pal.warn; }
-    else if (!st.phone) { title = L"手機沒接上"; detail = L"板子已連線（" + st.port + L"），把板子的 USB 口接到手機"; dot = g.pal.warn; }
+    if (fs.state == flash::RUNNING) { title = L"正在烧录"; detail = L"烧录页正在用串口，烧完会自动连回"; dot = BLUE; }
+    else if (!st.open) { title = L"找不到板子"; detail = L"用 USB 线把板子的 COM 口接到电脑"; dot = g.pal.warn; }
+    else if (!st.board) { title = L"板子没有回应"; detail = st.port + L" 开著，但没收到板子的状态。板子可能是旧版韧体"; dot = g.pal.warn; }
+    else if (!st.phone) { title = L"手机没接上"; detail = L"板子已连线（" + st.port + L"），把板子的 USB 口接到手机"; dot = g.pal.warn; }
     else if (capturing) {
         title = L"接管中";
-        detail = fmt(L"滑鼠 %d Hz · 每秒送出 %d 幀", mouse_hz, frames);
-        if (st.src == 0) detail = L"板子正在用 S3-A 的鍵鼠，電腦送的會被忽略";
+        detail = fmt(L"滑鼠 %d Hz · 每秒送出 %d 帧", mouse_hz, frames);
+        if (st.src == 0) detail = L"板子正在用 S3-A 的键鼠，电脑送的会被忽略";
         dot = g.pal.good;
     } else {
-        title = L"準備就緒";
-        detail = st.port + (st.ios == 1 ? std::wstring(L" · iPhone 模式（游標用 AssistiveTouch 指標）")
-                            : st.app ? L" · 手機上的懸浮球已開" : L" · 手機上的懸浮球沒開，遊戲游標不會顯示");
+        title = L"准备就绪";
+        detail = st.port + (st.ios == 1 ? std::wstring(L" · iPhone 模式（游标用 AssistiveTouch 指标）")
+                            : st.app ? L" · 手机上的悬浮球已开" : L" · 手机上的悬浮球没开，游戏游标不会显示");
         dot = g.pal.good;
     }
     float card_t = y, card_b = y + 158 * dp;
@@ -637,27 +637,27 @@ static float paint_scene(bool draw)
     }
     y = card_b;
 
-    // ---------------- 滑動確認
+    // ---------------- 滑动确认
     slide->enabled = st.open && fs.state != flash::RUNNING;
     if (!st.open && !slide->done()) slide->set_labels(L"先接上板子", L"正在接管", L"接管中");
-    else slide->set_labels(L"滑動開始接管", L"正在接管", L"接管中");
+    else slide->set_labels(L"滑动开始接管", L"正在接管", L"接管中");
     y += 14 * dp;
     y += place(slide, l - 16 * dp, y - 14 * dp, r - l + 32 * dp) - 28 * dp;
     if (draw) slide->paint(g);
-    std::wstring hint = capturing ? L"鍵盤滑鼠現在只送到手機。按 " + stop_key_text() + L" 結束接管，滑鼠游標就會回來。"
-                                  : L"滑到最右邊開始接管，也可以按 " + stop_key_text() + L"。接管時游標會藏起來，鍵盤滑鼠只送到手機。";
+    std::wstring hint = capturing ? L"键盘滑鼠现在只送到手机。按 " + stop_key_text() + L" 结束接管，滑鼠游标就会回来。"
+                                  : L"滑到最右边开始接管，也可以按 " + stop_key_text() + L"。接管时游标会藏起来，键盘滑鼠只送到手机。";
     y += 10 * dp;
     y += g.para(hint, l + 20 * dp, y, r - l - 40 * dp, 13, g.pal.sub, draw) + 4 * dp;
 
-    // ---------------- 連線
-    if (draw) g.text(L"連線", l + 20 * dp, y + 30 * dp, 13, g.pal.sub);
+    // ---------------- 连线
+    if (draw) g.text(L"连线", l + 20 * dp, y + 30 * dp, 13, g.pal.sub);
     y += 44 * dp;
     float t = y, rowh = 52 * dp;
     float tw = port_tabs->width(g), th = port_tabs->height(g, tw), m = 8 * dp;
     float row1 = t + rowh / 2, row2 = t + rowh * 1.5f, row3 = t + rowh * 2.5f;
     if (draw) g.fill_round(l, t, r, t + rowh * 3, 26 * dp, g.pal.card);
     port_tabs->r = D2D1::RectF(r - 16 * dp + m - tw, row1 - th / 2, r - 16 * dp + m, row1 + th / 2);
-    // 手機系統：板子回報了模式才能切換
+    // 手机系统：板子回报了模式才能切换
     if (mode_pending >= 0 && st.board && st.ios == mode_pending) mode_pending = -1;
     if (mode_pending >= 0 && GetTickCount() - mode_pending_at > 10000) { mode_pending = -1; mode_failed = true; }
     bool mode_known = st.board && st.ios >= 0;
@@ -665,31 +665,31 @@ static float paint_scene(bool draw)
     float mw = mode_tabs->width(g), mh = mode_tabs->height(g, mw);
     mode_tabs->r = mode_known || mode_pending >= 0 ? D2D1::RectF(r - 16 * dp + m - mw, row3 - mh / 2, r - 16 * dp + m, row3 + mh / 2)
                                                    : D2D1::RectF(-100, -100, -100, -100);
-    std::wstring mode_sub = mode_pending >= 0 ? L"切換中，板子正在重新開機…"
-                          : mode_failed ? L"板子沒有切換，請再試一次"
-                          : st.ios == 1 ? L"iPhone 要先打開「縮放」" : L"";
+    std::wstring mode_sub = mode_pending >= 0 ? L"切换中，板子正在重新开机…"
+                          : mode_failed ? L"板子没有切换，请再试一次"
+                          : st.ios == 1 ? L"iPhone 要先打开「缩放」" : L"";
     if (draw) {
         row_icon(l, row1, IC_CHIP, BLUE);
         g.text(L"板子", l + 58 * dp, row1, 16, g.pal.text);
         port_tabs->paint(g);
         separator(l, r, t + rowh);
         row_icon(l, row2, IC_WAVE, GREEN);
-        g.text(L"回報率", l + 58 * dp, row2, 16, g.pal.text);
-        g.text(capturing ? fmt(L"滑鼠 %d Hz · %d 幀/秒", mouse_hz, frames) : std::wstring(L"接管時顯示"), r - 16 * dp, row2, 15, g.pal.sub, 400, RIGHT);
+        g.text(L"回报率", l + 58 * dp, row2, 16, g.pal.text);
+        g.text(capturing ? fmt(L"滑鼠 %d Hz · %d 帧/秒", mouse_hz, frames) : std::wstring(L"接管时显示"), r - 16 * dp, row2, 15, g.pal.sub, 400, RIGHT);
         separator(l, r, t + rowh * 2);
         row_icon(l, row3, IC_PHONE, ORANGE);
-        if (mode_sub.empty()) g.text(L"手機系統", l + 58 * dp, row3, 16, g.pal.text);
+        if (mode_sub.empty()) g.text(L"手机系统", l + 58 * dp, row3, 16, g.pal.text);
         else {
-            g.text(L"手機系統", l + 58 * dp, row3 - 9 * dp, 16, g.pal.text);
+            g.text(L"手机系统", l + 58 * dp, row3 - 9 * dp, 16, g.pal.text);
             g.text(mode_sub, l + 58 * dp, row3 + 11 * dp, 13, mode_failed && mode_pending < 0 ? g.pal.warn : g.pal.sub);
         }
         if (mode_known || mode_pending >= 0) mode_tabs->paint(g);
-        else g.text(st.board ? L"板子韌體太舊" : L"接上板子後可切換", r - 16 * dp, row3, 15, g.pal.sub, 400, RIGHT);
+        else g.text(st.board ? L"板子韧体太旧" : L"接上板子后可切换", r - 16 * dp, row3, 15, g.pal.sub, 400, RIGHT);
     }
     y = t + rowh * 3 + 8 * dp;
-    std::wstring foot = st.open ? L"目前用 " + st.port + L"。自動會試每個 CH34x 和 ESP32 的串口，找到會回報狀態的板子。"
-                                : L"自動會試每個 CH34x 和 ESP32 的串口，找到會回報狀態的板子。找不到時可以直接選串口。";
-    foot += L"\n手機系統要和接的手機一致，換了之後板子會重新開機（約 2 秒），鍵位會保留。iPhone／iPad 要先在「設定 → 輔助使用 → 縮放」打開縮放，墊底位置在板子的網頁上調。";
+    std::wstring foot = st.open ? L"目前用 " + st.port + L"。自动会试每个 CH34x 和 ESP32 的串口，找到会回报状态的板子。"
+                                : L"自动会试每个 CH34x 和 ESP32 的串口，找到会回报状态的板子。找不到时可以直接选串口。";
+    foot += L"\n手机系统要和接的手机一致，换了之后板子会重新开机（约 2 秒），键位会保留。iPhone／iPad 要先在「设定 → 辅助使用 → 缩放」打开缩放，垫底位置在板子的网页上调。";
     y += g.para(foot, l + 20 * dp, y, r - l - 40 * dp, 13, g.pal.sub, draw);
 
     // ---------------- 接管
@@ -710,17 +710,17 @@ static float paint_scene(bool draw)
         scale_slider->paint(g);
         separator(l, r, row_a);
         row_icon(l, sw_c, IC_SHIELD, INDIGO);
-        g.text(L"擋住系統按鍵", l + 58 * dp, sw_c - 9 * dp, 16, g.pal.text);
-        g.text(L"Win 鍵、Alt+Tab 不會切走遊戲", l + 58 * dp, sw_c + 11 * dp, 13, g.pal.sub);
+        g.text(L"挡住系统按键", l + 58 * dp, sw_c - 9 * dp, 16, g.pal.text);
+        g.text(L"Win 键、Alt+Tab 不会切走游戏", l + 58 * dp, sw_c + 11 * dp, 13, g.pal.sub);
         block_switch->paint(g);
         separator(l, r, row_a + rowh);
         row_icon(l, key_c, IC_KEYBOARD, key_recording ? BLUE : GRAY);
-        std::wstring sub = key_recording ? L"按下新的組合鍵，Esc 取消"
-                         : !hotkey_ok ? L"被別的程式占用，接管前要用滑動開始"
-                         : L"點一下更改，也用來開始接管";
-        g.text(L"結束接管", l + 58 * dp, key_c - 9 * dp, 16, g.pal.text);
+        std::wstring sub = key_recording ? L"按下新的组合键，Esc 取消"
+                         : !hotkey_ok ? L"被别的程式占用，接管前要用滑动开始"
+                         : L"点一下更改，也用来开始接管";
+        g.text(L"结束接管", l + 58 * dp, key_c - 9 * dp, 16, g.pal.text);
         g.text(sub, l + 58 * dp, key_c + 11 * dp, 13, !key_recording && !hotkey_ok ? g.pal.warn : g.pal.sub);
-        if (key_recording) g.text(L"等待按鍵…", r - 16 * dp, key_c, 15, BLUE, 600, RIGHT);
+        if (key_recording) g.text(L"等待按键…", r - 16 * dp, key_c, 15, BLUE, 600, RIGHT);
         else {
             auto caps_ = stop_key_caps();
             float x = r - 16 * dp + 6 * dp;
@@ -729,14 +729,14 @@ static float paint_scene(bool draw)
     }
     key_row->r = D2D1::RectF(l, row_a + rowh, r, bottom);
     y = bottom + 8 * dp;
-    std::wstring note = L"滑鼠倍率是電腦送出去的位移再乘上這個數。視角靈敏度建議在手機 APP 調，這裡維持 1.00。鍵位一樣在手機 APP 或板子的網頁上設定。版本 " APP_VERSION;
-    if (!vs || !ps) note += L"\n\n這台電腦編譯不了玻璃著色器，改用簡化的畫法。錯誤記錄在 %TEMP%\\keymapper-pc.log。";
+    std::wstring note = L"滑鼠倍率是电脑送出去的位移再乘上这个数。视角灵敏度建议在手机 APP 调，这里维持 1.00。键位一样在手机 APP 或板子的网页上设定。版本 " APP_VERSION;
+    if (!vs || !ps) note += L"\n\n这台电脑编译不了玻璃著色器，改用简化的画法。错误记录在 %TEMP%\\keymapper-pc.log。";
     y += g.para(note, l + 20 * dp, y, r - l - 40 * dp, 13, g.pal.sub, draw);
     return y + 24 * dp;
 }
 
 
-// ================================================================ 標題列（自己畫，不用 Windows 的）
+// ================================================================ 标题列（自己画，不用 Windows 的）
 
 static float bar_h() { return 52 * dp; }
 static float page_ox(int p) { return roundf((p - page_pos.x) * W); }
@@ -753,16 +753,16 @@ static void paint_bar()
 {
     float bh = bar_h(), cy = bh / 2;
     g.fill_round(0, 0, (float)W, bh, 0, g.pal.bg);
-    // 內容捲上來時才出現的細線（和 iOS 的導覽列一樣）
+    // 内容卷上来时才出现的细线（和 iOS 的导览列一样）
     float a = lerpf(sat(scrolls[0].x / (12 * dp)), sat(scrolls[1].x / (12 * dp)), sat(page_pos.x));
     if (a > .01f) g.line(0, bh - .5f, (float)W, bh - .5f, fmaxf(1, dp / 3), alpha(g.pal.line, a));
     uint32_t ink = win_active ? g.pal.text : g.pal.sub;
-    g.text(L"CHY 鍵鼠映射", 18 * dp, cy, 14, ink, 600);
+    g.text(L"CHY 键鼠映射", 18 * dp, cy, 14, ink, 600);
     float tw = page_tabs->width(g), th = page_tabs->height(g, tw);
     page_tabs->r = D2D1::RectF(roundf((W - tw) / 2), cy - th / 2, roundf((W - tw) / 2) + tw, cy + th / 2);
     page_tabs->paint(g);
     float rad = 14 * dp;
-    for (int i = 0; i < 2; i++) {                // 0 縮小、1 關閉：平常只有記號，指上去才浮出圓底
+    for (int i = 0; i < 2; i++) {                // 0 缩小、1 关闭：平常只有记号，指上去才浮出圆底
         float cx = W - 14 * dp - rad - (1 - i) * (2 * rad + 6 * dp);
         caps[i].r = D2D1::RectF(cx - rad, cy - rad, cx + rad, cy + rad);
         float hv = sat(caps[i].hover.x), pr = sat(caps[i].press.x);
@@ -775,14 +775,14 @@ static void paint_bar()
 static void go_page(int k)
 {
     page = k;
-    tabs_set(page_tabs, {L"控制", L"燒錄"}, k);
+    tabs_set(page_tabs, {L"控制", L"烧录"}, k);
     flash::Firmware fw;
     if (k == 1 && !flash::firmware(true, &fw) && !flash::loading()) { flist_tried = GetTickCount(); flash::load_list(hwnd, false); }
 }
 
-// ================================================================ 燒錄頁
+// ================================================================ 烧录页
 
-// 要燒哪個串口。自動：下載模式的 USB 口 → 回報狀態的 S3-B → 唯一一個 CH34x／ESP32 串口
+// 要烧哪个串口。自动：下载模式的 USB 口 → 回报状态的 S3-B → 唯一一个 CH34x／ESP32 串口
 static bool flash_target(std::wstring *port, bool *rom, std::wstring *title, std::wstring *why)
 {
     *rom = false;
@@ -798,18 +798,18 @@ static bool flash_target(std::wstring *port, bool *rom, std::wstring *title, std
     if (c.size() == 1) { *port = c[0]; return true; }
     if (c.empty()) {
         *title = L"找不到板子";
-        *why = !fboard_b && st.board ? L"現在只接著 S3-B（" + st.port + L"）。用 USB 線把 S3-A 的 COM 口接到電腦"
-             : fboard_b ? L"用 USB 線把 S3-B 的 COM 口接到電腦" : L"用 USB 線把 S3-A 的 COM 口接到電腦";
+        *why = !fboard_b && st.board ? L"现在只接著 S3-B（" + st.port + L"）。用 USB 线把 S3-A 的 COM 口接到电脑"
+             : fboard_b ? L"用 USB 线把 S3-B 的 COM 口接到电脑" : L"用 USB 线把 S3-A 的 COM 口接到电脑";
     } else {
-        *title = L"有好幾個串口";
-        *why = L"在下面的「串口」選要燒的那一個";
+        *title = L"有好几个串口";
+        *why = L"在下面的「串口」选要烧的那一个";
     }
     return false;
 }
 
 static std::wstring size_text(int n) { return n >= 1 << 20 ? fmt(L"%.1f MB", n / 1048576.0) : fmt(L"%d KB", n / 1024); }
 
-// 進度卡：六個步驟的節點、總進度條、目前在做什麼。沒在燒錄時收起來
+// 进度卡：六个步骤的节点、总进度条、目前在做什么。没在烧录时收起来
 struct FlashProgress : Widget {
     Spring show, line, bar, good, bad, pop[flash::STEPS];
     float clock = 0, h_full = 0;
@@ -822,7 +822,7 @@ struct FlashProgress : Widget {
     }
     bool advance(float dt) override {
         s = fs;
-        if (s.state == flash::RUNNING && last != flash::RUNNING) {   // 新的一次：從頭開始，不要倒退動畫
+        if (s.state == flash::RUNNING && last != flash::RUNNING) {   // 新的一次：从头开始，不要倒退动画
             line = bar = good = bad = Spring();
             for (Spring &p : pop) p = Spring();
         }
@@ -847,7 +847,7 @@ struct FlashProgress : Widget {
         uint32_t tone = mix_argb(mix_argb(g.pal.fill, GREEN, good.x), 0xFFFF453A, bad.x);
         g.text(s.title, l + 20 * d, t + 28 * d, 16, alpha(g.pal.text, a), 600);
         g.text(fmt(L"%d%%", (int)lroundf(sat(bar.x) * 100)), rr - 20 * d, t + 28 * d, 15, alpha(g.pal.sub, a), 400, RIGHT);
-        // 節點和連線
+        // 节点和连线
         float cy = t + 68 * d, x0 = l + 34 * d, step = (rr - l - 68 * d) / (flash::STEPS - 1), R = 11 * d;
         g.line(x0, cy, x0 + step * (flash::STEPS - 1), cy, 3 * d, alpha(g.pal.track, a));
         if (line.x > .01f) g.line(x0, cy, x0 + step * clampf(line.x, 0, flash::STEPS - 1), cy, 3 * d, alpha(tone, a));
@@ -858,10 +858,10 @@ struct FlashProgress : Widget {
             if (failed) {
                 g.fill_circle(x, cy, R, alpha(0xFFFF453A, a));
                 g.text(L"!", x, cy - .5f * d, 14, alpha(0xFFFFFFFF, a), 800, CENTER);
-            } else if (p > .01f) {                          // 完成：彈出實心圓，勾畫出來
+            } else if (p > .01f) {                          // 完成：弹出实心圆，勾画出来
                 g.fill_circle(x, cy, R * fmaxf(0, p), alpha(tone, a));
                 if (p > .4f) g.icon(IC_CHECK, x, cy, 15 * d * fminf(1.1f, p), alpha(0xFFFFFFFF, a * sat((p - .4f) / .4f)));
-            } else if (current) {                           // 進行中：一圈往外擴的光暈
+            } else if (current) {                           // 进行中：一圈往外扩的光晕
                 float ph = fmodf(clock * 1.1f, 1);
                 g.fill_circle(x, cy, R + 7 * d * ph, alpha(tone, a * .32f * (1 - ph)));
                 g.fill_circle(x, cy, R, alpha(tone, a));
@@ -874,7 +874,7 @@ struct FlashProgress : Widget {
             bool lit = current || p > .5f;
             g.text(flash::STEP_NAMES[i], x, cy + 25 * d, 12, alpha(lit ? g.pal.text : g.pal.sub, a), lit ? 600 : 400, CENTER);
         }
-        // 總進度條；擦除時沒有進度可報，空的那段有一道光來回跑
+        // 总进度条；擦除时没有进度可报，空的那段有一道光来回跑
         float bl = l + 20 * d, br = rr - 20 * d, by = t + 116 * d, bh = 6 * d;
         g.fill_round(bl, by, br, by + bh, bh / 2, alpha(g.pal.track, a));
         float fill = (br - bl) * sat(bar.x);
@@ -888,7 +888,7 @@ struct FlashProgress : Widget {
     }
 };
 
-// 說明：和設定頁一樣的摺疊列，一次開一個，箭頭轉 90°、內文跟著高度淡入
+// 说明：和设定页一样的折叠列，一次开一个，箭头转 90°、内文跟著高度淡入
 struct Help : Widget {
     struct Item { std::wstring title, body; Spring open, press; float body_h = 0; };
     std::vector<Item> items;
@@ -956,36 +956,36 @@ struct Help : Widget {
 
 static void build_flash()
 {
-    fboard_tabs = make_tabs({L"S3-B", L"S3-A"}, 0, [](int k) { fboard_b = k == 0; flash::reset(); });   // 換了選項：收起上一次的結果
-    fmode_tabs = make_tabs({L"自動", L"更新", L"全量"}, 0, [](int k) { fmode = k; flash::reset(); });
-    fslide = make_slide(L"滑動開始燒錄", L"正在燒錄", L"燒錄完成", false);
+    fboard_tabs = make_tabs({L"S3-B", L"S3-A"}, 0, [](int k) { fboard_b = k == 0; flash::reset(); });   // 换了选项：收起上一次的结果
+    fmode_tabs = make_tabs({L"自动", L"更新", L"全量"}, 0, [](int k) { fmode = k; flash::reset(); });
+    fslide = make_slide(L"滑动开始烧录", L"正在烧录", L"烧录完成", false);
     fslide->confirm = [](Slide *s) {
         flash::Firmware fw;
         std::wstring port, title, why;
         bool rom = false;
         if (!flash::firmware(fboard_b, &fw) || !flash_target(&port, &rom, &title, &why)) { s->unlock(); return; }
         end_capture();
-        trace("燒錄 %s 到 %ls（方式 %d）", fw.id.c_str(), port.c_str(), fmode);
+        trace("烧录 %s 到 %ls（方式 %d）", fw.id.c_str(), port.c_str(), fmode);
         flash::start(hwnd, fw, fboard_b, fmode, port, rom);
     };
     fslide->stop = [] { flash::reset(); fslide->unlock(); };
     fprogress = new FlashProgress();
     Help *h = new Help();
     h->items = {
-        {L"開始使用", L"用 USB 線把板子的 COM 口（CH343 那個）接到電腦，選好板子和方式，滑到最右邊。程式會自己讓板子進入下載模式，不用按按鍵。燒錄時控制頁的連線會暫停，燒完板子重新開機，程式自動連回去。"},
-        {L"S3-B 怎麼燒", L"接 S3-B 的 COM 口就行，接手機的那條 USB 線可以不拔，燒完手機會重新連上。\n如果 COM 口沒反應：按住 BOOT 鍵，把 S3-B 的 USB 口插到電腦再放開，板子會變成「下載模式的 USB 串口」，這裡會自動找到它。"},
-        {L"S3-A 怎麼燒", L"S3-A 只能接 COM 口燒錄。它的 USB 口是給鍵盤滑鼠用的，會往外供電，不要接到電腦或手機。\n兩塊板子都接著電腦時，在「串口」選 S3-A 的那一個。選錯了也不怕：程式會先讀板上的韌體，和選的板子不同就停下來，不會改動。"},
-        {L"第一次燒錄還是更新", L"「自動」會先比對板上的分區表和韌體名稱：板上已經是這套韌體，就只寫有變動的部分，鍵位、Wi-Fi 和設定都保留；第一次燒或分區不同，就整片寫入。\n「更新」一定保留設定，板上不是這套韌體時會改用全量。「全量」整片重寫，設定會清空，換板子用途或板子壞掉時用。"},
-        {L"固件從哪裡來", L"從 chenhaoyue.top 的固件庫下載，和網頁燒錄器是同一份。下載後核對大小和 SHA-256，存在 %LOCALAPPDATA%\\CHY-keymapper，同一版不會重複下載。寫入後會再讀回校驗，不一致會告訴你。"},
-        {L"燒不進去時", L"串口打不開：關掉 Arduino、串口監視器這類占著串口的程式，或拔掉重插。\n板子沒有進入下載模式：按住 BOOT、按一下 RST、放開 BOOT，再滑一次。\n找不到 COM 口：電腦要有 CH343 的驅動（Windows 10 以上通常會自己裝）。"},
+        {L"开始使用", L"用 USB 线把板子的 COM 口（CH343 那个）接到电脑，选好板子和方式，滑到最右边。程式会自己让板子进入下载模式，不用按按键。烧录时控制页的连线会暂停，烧完板子重新开机，程式自动连回去。"},
+        {L"S3-B 怎么烧", L"接 S3-B 的 COM 口就行，接手机的那条 USB 线可以不拔，烧完手机会重新连上。\n如果 COM 口没反应：按住 BOOT 键，把 S3-B 的 USB 口插到电脑再放开，板子会变成「下载模式的 USB 串口」，这里会自动找到它。"},
+        {L"S3-A 怎么烧", L"S3-A 只能接 COM 口烧录。它的 USB 口是给键盘滑鼠用的，会往外供电，不要接到电脑或手机。\n两块板子都接著电脑时，在「串口」选 S3-A 的那一个。选错了也不怕：程式会先读板上的韧体，和选的板子不同就停下来，不会改动。"},
+        {L"第一次烧录还是更新", L"「自动」会先比对板上的分区表和韧体名称：板上已经是这套韧体，就只写有变动的部分，键位、Wi-Fi 和设定都保留；第一次烧或分区不同，就整片写入。\n「更新」一定保留设定，板上不是这套韧体时会改用全量。「全量」整片重写，设定会清空，换板子用途或板子坏掉时用。"},
+        {L"固件从哪里来", L"从 chenhaoyue.top 的固件库下载，和网页烧录器是同一份。下载后核对大小和 SHA-256，存在 %LOCALAPPDATA%\\CHY-keymapper，同一版不会重复下载。写入后会再读回校验，不一致会告诉你。"},
+        {L"烧不进去时", L"串口打不开：关掉 Arduino、串口监视器这类占著串口的程式，或拔掉重插。\n板子没有进入下载模式：按住 BOOT、按一下 RST、放开 BOOT，再滑一次。\n找不到 COM 口：电脑要有 CH343 的驱动（Windows 10 以上通常会自己装）。"},
     };
     fhelp = h;
     pages[1] = {fboard_tabs, fport_tabs, fmode_tabs, fslide, fprogress, fhelp};
-    page_tabs = make_tabs({L"控制", L"燒錄"}, 0, [](int k) { go_page(k); });
+    page_tabs = make_tabs({L"控制", L"烧录"}, 0, [](int k) { go_page(k); });
     bar_widgets = {page_tabs};
 }
 
-// 燒錄執行緒回報：完成時滑塊變勾，失敗時放開
+// 烧录执行绪回报：完成时滑块变勾，失败时放开
 static void flash_event()
 {
     fs = flash::state();
@@ -1003,7 +1003,7 @@ static float paint_flash(bool draw)
     bool running = fs.state == flash::RUNNING;
     flash::Firmware fw;
     bool have_fw = flash::firmware(fboard_b, &fw), loading = flash::loading();
-    if (!have_fw && !loading && GetTickCount() - flist_tried > 15000) {   // 讀不到：15 秒後再試
+    if (!have_fw && !loading && GetTickCount() - flist_tried > 15000) {   // 读不到：15 秒后再试
         flist_tried = GetTickCount();
         flash::load_list(hwnd, true);
         loading = true;
@@ -1012,19 +1012,19 @@ static float paint_flash(bool draw)
     bool rom = false, have_port = flash_target(&port, &rom, &why_title, &why);
     const wchar_t *board = fboard_b ? L"S3-B" : L"S3-A";
 
-    // ---------------- 狀態
+    // ---------------- 状态
     std::wstring title, detail;
     uint32_t tile = BLUE;
     Icon ic = IC_BOLT;
-    if (running) { title = std::wstring(L"正在燒錄 ") + board; detail = L"不要拔線，也不要關掉程式。控制頁的連線暫停到燒完為止。"; }
+    if (running) { title = std::wstring(L"正在烧录 ") + board; detail = L"不要拔线，也不要关掉程式。控制页的连线暂停到烧完为止。"; }
     else if (fs.state == flash::DONE) { title = fs.title; detail = fs.detail; tile = GREEN; ic = IC_CHECK; }
     else if (fs.state == flash::FAILED) { title = fs.title; detail = fs.detail; tile = 0xFFFF453A; ic = IC_CLOSE; }
     else if (!have_port) { title = why_title; detail = why; tile = ORANGE; ic = IC_PLUG; }
-    else if (rom) { title = L"板子在下載模式"; detail = port + L" · 可以直接燒錄"; }
+    else if (rom) { title = L"板子在下载模式"; detail = port + L" · 可以直接烧录"; }
     else {
-        title = L"可以燒錄";
-        detail = (fboard_b && st.board && port == st.port ? L"S3-B 在 " : L"會用 ") + port;
-        detail += have_fw ? L" · " + fw.version : loading ? std::wstring(L" · 正在讀取固件庫") : std::wstring(L" · 讀不到固件庫");
+        title = L"可以烧录";
+        detail = (fboard_b && st.board && port == st.port ? L"S3-B 在 " : L"会用 ") + port;
+        detail += have_fw ? L" · " + fw.version : loading ? std::wstring(L" · 正在读取固件库") : std::wstring(L" · 读不到固件库");
     }
     float dh = g.para(detail, l + 72 * dp, 0, r - l - 92 * dp, 13, 0, false);
     float card_t = y, card_b = y + fmaxf(92 * dp, 50 * dp + dh + 18 * dp);
@@ -1056,7 +1056,7 @@ static float paint_flash(bool draw)
         fboard_tabs->paint(g);
         separator(l, r, t + rowh);
         row_icon(l, rows[1], IC_CLOUD, INDIGO);
-        std::wstring name = have_fw ? fw.name.substr(0, std::min(fw.name.find(L'（'), fw.name.find(L'('))) + L" · " + size_text(fw.size) : loading ? L"正在讀取固件庫…" : flash::list_error().empty() ? L"固件庫裡沒有這塊板子的固件" : flash::list_error();
+        std::wstring name = have_fw ? fw.name.substr(0, std::min(fw.name.find(L'（'), fw.name.find(L'('))) + L" · " + size_text(fw.size) : loading ? L"正在读取固件库…" : flash::list_error().empty() ? L"固件库里没有这块板子的固件" : flash::list_error();
         g.text(L"版本", l + 58 * dp, rows[1] - 9 * dp, 16, g.pal.text);
         g.text(name, l + 58 * dp, rows[1] + 11 * dp, 13, have_fw || loading ? g.pal.sub : g.pal.warn);
         if (have_fw) g.text(fw.version, r - 16 * dp, rows[1], 15, g.pal.sub, 400, RIGHT);
@@ -1064,7 +1064,7 @@ static float paint_flash(bool draw)
         row_icon(l, rows[2], IC_LINK, GREEN);
         if (fport_choice.empty()) {
             g.text(L"串口", l + 58 * dp, rows[2] - 9 * dp, 16, g.pal.text);
-            g.text(have_port ? L"自動：" + port : L"自動：沒找到", l + 58 * dp, rows[2] + 11 * dp, 13, have_port ? g.pal.sub : g.pal.warn);
+            g.text(have_port ? L"自动：" + port : L"自动：没找到", l + 58 * dp, rows[2] + 11 * dp, 13, have_port ? g.pal.sub : g.pal.warn);
         } else g.text(L"串口", l + 58 * dp, rows[2], 16, g.pal.text);
         fport_tabs->paint(g);
         separator(l, r, t + rowh * 3);
@@ -1074,42 +1074,42 @@ static float paint_flash(bool draw)
     }
     y = t + rowh * 4 + 8 * dp;
     static const wchar_t *MODE_FOOT[3] = {
-        L"自動：板上已經是這套韌體時只更新程式，鍵位和設定保留；第一次燒就整片寫入。",
-        L"更新：只寫有變動的部分，鍵位和設定保留。板上不是這套韌體時會改用全量。",
-        L"全量：整片重寫，鍵位、Wi-Fi 和設定都會清空。"};
-    std::wstring foot = std::wstring(fboard_b ? L"S3-B 接 COM 口燒錄。" : L"S3-A 只能接 COM 口燒錄，不要把它的 USB 口接到電腦。") + MODE_FOOT[fmode];
+        L"自动：板上已经是这套韧体时只更新程式，键位和设定保留；第一次烧就整片写入。",
+        L"更新：只写有变动的部分，键位和设定保留。板上不是这套韧体时会改用全量。",
+        L"全量：整片重写，键位、Wi-Fi 和设定都会清空。"};
+    std::wstring foot = std::wstring(fboard_b ? L"S3-B 接 COM 口烧录。" : L"S3-A 只能接 COM 口烧录，不要把它的 USB 口接到电脑。") + MODE_FOOT[fmode];
     y += g.para(foot, l + 20 * dp, y, r - l - 40 * dp, 13, fmode == flash::FULL ? g.pal.warn : g.pal.sub, draw);
 
-    // ---------------- 滑動開始
+    // ---------------- 滑动开始
     fslide->enabled = running || fslide->done() || (have_fw && have_port);
-    fslide->set_labels(!have_fw ? (loading ? L"正在讀取固件" : L"讀不到固件") : !have_port ? L"先接上板子"
-                       : fmode == flash::FULL ? L"滑動全量燒錄" : L"滑動開始燒錄",
-                       L"正在燒錄", L"燒錄完成");
+    fslide->set_labels(!have_fw ? (loading ? L"正在读取固件" : L"读不到固件") : !have_port ? L"先接上板子"
+                       : fmode == flash::FULL ? L"滑动全量烧录" : L"滑动开始烧录",
+                       L"正在烧录", L"烧录完成");
     y += 22 * dp;
     y += place(fslide, l - 16 * dp, y - 14 * dp, r - l + 32 * dp) - 28 * dp;
     if (draw) fslide->paint(g);
-    std::wstring hint = running ? L"燒錄中，完成後板子會自己重新開機。"
-                      : fslide->done() ? L"點一下勾回到平常。"
-                      : L"滑到最右邊開始。燒錄時會暫停控制頁的連線，燒完自動連回。";
+    std::wstring hint = running ? L"烧录中，完成后板子会自己重新开机。"
+                      : fslide->done() ? L"点一下勾回到平常。"
+                      : L"滑到最右边开始。烧录时会暂停控制页的连线，烧完自动连回。";
     y += 10 * dp;
     y += g.para(hint, l + 20 * dp, y, r - l - 40 * dp, 13, g.pal.sub, draw) + 4 * dp;
 
-    // ---------------- 進度（燒錄時展開）
+    // ---------------- 进度（烧录时展开）
     float gap = 12 * dp * sat(((FlashProgress *)fprogress)->show.x), ph = place(fprogress, l, y + gap, r - l);
     if (draw) fprogress->paint(g);
     y += ph + gap;
 
-    // ---------------- 說明
-    if (draw) g.text(L"說明", l + 20 * dp, y + 30 * dp, 13, g.pal.sub);
+    // ---------------- 说明
+    if (draw) g.text(L"说明", l + 20 * dp, y + 30 * dp, 13, g.pal.sub);
     y += 44 * dp;
     y += place(fhelp, l, y, r - l);
     if (draw) fhelp->paint(g);
     y += 8 * dp;
-    y += g.para(L"固件和網頁燒錄器同一份，來自 chenhaoyue.top。燒錄的記錄在 %TEMP%\\keymapper-pc.log。", l + 20 * dp, y, r - l - 40 * dp, 13, g.pal.sub, draw);
+    y += g.para(L"固件和网页烧录器同一份，来自 chenhaoyue.top。烧录的记录在 %TEMP%\\keymapper-pc.log。", l + 20 * dp, y, r - l - 40 * dp, 13, g.pal.sub, draw);
     return y + 24 * dp;
 }
 
-// ================================================================ 一幀
+// ================================================================ 一帧
 
 static DWORD last_frame;
 
@@ -1145,7 +1145,7 @@ static bool render()
     dc->BeginDraw();
     dc->Clear(D2D1::ColorF(((g.pal.bg >> 16) & 255) / 255.f, ((g.pal.bg >> 8) & 255) / 255.f, (g.pal.bg & 255) / 255.f));
     float bh = bar_h();
-    for (int p = 0; p < 2; p++) {                // 換頁時兩頁並排滑動；看不到的那頁不畫
+    for (int p = 0; p < 2; p++) {                // 换页时两页并排滑动；看不到的那页不画
         float ox = page_ox(p);
         if (fabsf(ox) >= W) continue;
         g.ox = ox;
@@ -1164,7 +1164,7 @@ static bool render()
     dc->BeginDraw();
     fallback_lenses();
     for (auto &f : g.overs) f();
-    if (io::capturing()) {                       // 接管中：畫面蓋一層淡淡的主色，提醒游標被鎖住了
+    if (io::capturing()) {                       // 接管中：画面盖一层淡淡的主色，提醒游标被锁住了
         dc->FillRectangle(D2D1::RectF(0, 0, (float)W, 3 * dp), g.brush(g.pal.fill));
     }
     dc->EndDraw();
@@ -1175,7 +1175,7 @@ static bool render()
 static bool animating;
 static void kick() { if (!animating) { animating = true; last_frame = 0; } }
 
-// ================================================================ 主題、DPI
+// ================================================================ 主题、DPI
 
 static bool system_dark()
 {
@@ -1189,13 +1189,13 @@ static void apply_theme()
     dark = system_dark();
     BOOL d = dark;
     DwmSetWindowAttribute(hwnd, 20, &d, sizeof d);   // DWMWA_USE_IMMERSIVE_DARK_MODE
-    int corner = 2;                                    // DWMWA_WINDOW_CORNER_PREFERENCE = 圓角（Windows 11）
+    int corner = 2;                                    // DWMWA_WINDOW_CORNER_PREFERENCE = 圆角（Windows 11）
     DwmSetWindowAttribute(hwnd, 33, &corner, sizeof corner);
 }
 
 static float client_width() { return 420 * dp; }
 
-// ================================================================ 視窗訊息
+// ================================================================ 视窗讯息
 
 static float content_y(LPARAM l) { return GET_Y_LPARAM(l) - bar_h() + roundf(scrolls[page].x); }
 static float content_x(LPARAM l) { return GET_X_LPARAM(l) - page_ox(page); }
@@ -1234,7 +1234,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_ERASEBKGND:
         return 1;
-    case WM_NCCALCSIZE:                          // 整個視窗都是內容：不要 Windows 的標題列和邊框（陰影和圓角由 DWM 畫）
+    case WM_NCCALCSIZE:                          // 整个视窗都是内容：不要 Windows 的标题列和边框（阴影和圆角由 DWM 画）
         if (wp) {
             if (IsZoomed(h)) {
                 NCCALCSIZE_PARAMS *p = (NCCALCSIZE_PARAMS *)lp;
@@ -1244,7 +1244,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
         break;
-    case WM_NCHITTEST: {                         // 標題列空白處可以拖；上下緣可以拉高度
+    case WM_NCHITTEST: {                         // 标题列空白处可以拖；上下缘可以拉高度
         POINT p = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
         ScreenToClient(h, &p);
         float e = 6 * dp;
@@ -1255,7 +1255,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if (p.y < bar_h() && !io::capturing() && cap_at((float)p.x, (float)p.y) < 0 && !hit(bar_widgets, (float)p.x, (float)p.y)) return HTCAPTION;
         return HTCLIENT;
     }
-    case WM_NCACTIVATE:                          // 不讓 Windows 重畫非內容區；標題字跟著變淡
+    case WM_NCACTIVATE:                          // 不让 Windows 重画非内容区；标题字跟著变淡
         win_active = wp != FALSE;
         kick();
         return DefWindowProcW(h, msg, wp, -1);
@@ -1267,7 +1267,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     }
     case WM_CLOSE:
         if (flash::state().state == flash::RUNNING &&
-            MessageBoxW(h, L"正在燒錄。現在關掉，板子會停在寫了一半的狀態，要重新燒錄才能用。\n\n確定要關閉嗎？", L"CHY 鍵鼠映射",
+            MessageBoxW(h, L"正在烧录。现在关掉，板子会停在写了一半的状态，要重新烧录才能用。\n\n确定要关闭吗？", L"CHY 键鼠映射",
                         MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
             return 0;
         break;
@@ -1349,7 +1349,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_SYSKEYDOWN:
         if (!key_recording) break;
         if (wp == VK_SHIFT || wp == VK_CONTROL || wp == VK_MENU || wp == VK_LWIN || wp == VK_RWIN ||
-            wp == VK_CAPITAL || wp == VK_NUMLOCK || wp == VK_SCROLL) return 0;   // 修飾鍵：等主鍵
+            wp == VK_CAPITAL || wp == VK_NUMLOCK || wp == VK_SCROLL) return 0;   // 修饰键：等主键
         {
             unsigned mods = (GetKeyState(VK_CONTROL) < 0 ? MOD_CONTROL : 0) | (GetKeyState(VK_MENU) < 0 ? MOD_ALT : 0) |
                             (GetKeyState(VK_SHIFT) < 0 ? MOD_SHIFT : 0) | (GetKeyState(VK_LWIN) < 0 || GetKeyState(VK_RWIN) < 0 ? MOD_WIN : 0);
@@ -1358,26 +1358,26 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 cfg_stop_mods = mods;
                 cfg_stop_vk = (unsigned)wp;
                 save_settings();
-                trace("結束接管改成 mods=%u vk=%u", mods, (unsigned)wp);
+                trace("结束接管改成 mods=%u vk=%u", mods, (unsigned)wp);
             }
             key_recorded_at = GetTickCount();
             record_key(false);
             kick();
         }
         return 0;
-    case WM_SYSKEYUP:                            // 錄製中或剛錄完放開 Alt：別打開系統選單
+    case WM_SYSKEYUP:                            // 录制中或刚录完放开 Alt：别打开系统选单
         if (key_recording || GetTickCount() - key_recorded_at < 1500) return 0;
         break;
     case WM_ACTIVATE:
-        if (LOWORD(wp) == WA_INACTIVE) {         // 切到別的視窗：結束接管、取消錄製
+        if (LOWORD(wp) == WA_INACTIVE) {         // 切到别的视窗：结束接管、取消录制
             end_capture();
             if (key_recording) record_key(false);
             kick();
         }
         return 0;
     case WM_TIMER:
-        if (wp == 1) kick();                     // 每 0.5 秒更新回報率
-        if (wp == 2 && io::capturing()) {        // 接管中：確認還在前景，游標還鎖著
+        if (wp == 1) kick();                     // 每 0.5 秒更新回报率
+        if (wp == 2 && io::capturing()) {        // 接管中：确认还在前景，游标还锁著
             if (GetForegroundWindow() != h) end_capture();
             else {
                 RECT rc;
@@ -1389,7 +1389,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             }
         }
         return 0;
-    case WM_HOTKEY:                              // 沒在接管時按結束接管的組合鍵：自己滑到底
+    case WM_HOTKEY:                              // 没在接管时按结束接管的组合键：自己滑到底
         if (!io::capturing()) {
             ShowWindow(h, SW_RESTORE);
             SetForegroundWindow(h);
@@ -1431,12 +1431,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int show)
     typedef LONG(WINAPI * VerFn)(OSVERSIONINFOW *);
     VerFn rtl_ver = (VerFn)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion");
     if (rtl_ver) rtl_ver(&ver);
-    trace("CHY 鍵鼠映射 %ls 啟動，Windows %lu.%lu.%lu", APP_VERSION, ver.dwMajorVersion, ver.dwMinorVersion, ver.dwBuildNumber);
+    trace("CHY 键鼠映射 %ls 启动，Windows %lu.%lu.%lu", APP_VERSION, ver.dwMajorVersion, ver.dwMinorVersion, ver.dwBuildNumber);
     HANDLE one = CreateMutexW(nullptr, TRUE, L"CHYKeymapperPC");
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {   // 已經開著：叫出原本的視窗；找不到視窗（上次卡住了）就照常啟動
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {   // 已经开著：叫出原本的视窗；找不到视窗（上次卡住了）就照常启动
         HWND w = FindWindowW(L"CHYKeymapperPC", nullptr);
-        if (w) { trace("已經開著，叫出原本的視窗"); ShowWindow(w, SW_RESTORE); SetForegroundWindow(w); return 0; }
-        trace("有另一個執行個體但找不到視窗，照常啟動");
+        if (w) { trace("已经开著，叫出原本的视窗"); ShowWindow(w, SW_RESTORE); SetForegroundWindow(w); return 0; }
+        trace("有另一个执行个体但找不到视窗，照常启动");
     }
     typedef BOOL(WINAPI * AwareFn)(HANDLE);         // Windows 10 1703 以上
     AwareFn aware = (AwareFn)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext");
@@ -1465,27 +1465,27 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int show)
     GetMonitorInfoW(mon, &mi);
     float work_h = (float)(mi.rcWork.bottom - mi.rcWork.top);
     RECT r = {0, 0, (LONG)client_width(), (LONG)fminf(812 * dp, work_h - 80 * dp)};
-    hwnd = CreateWindowExW(0, wc.lpszClassName, L"CHY 鍵鼠映射", WS_OVERLAPPEDWINDOW & ~WS_MAXIMIZEBOX, CW_USEDEFAULT, CW_USEDEFAULT,
+    hwnd = CreateWindowExW(0, wc.lpszClassName, L"CHY 键鼠映射", WS_OVERLAPPEDWINDOW & ~WS_MAXIMIZEBOX, CW_USEDEFAULT, CW_USEDEFAULT,
                            r.right - r.left, r.bottom - r.top, nullptr, nullptr, inst, nullptr);
-    trace("視窗 %p，縮放 %.2f", (void *)hwnd, dp);
+    trace("视窗 %p，缩放 %.2f", (void *)hwnd, dp);
     apply_theme();
-    MARGINS frame = {0, 0, 0, 1};                    // 留一條給 DWM：沒有標題列也有陰影
+    MARGINS frame = {0, 0, 0, 1};                    // 留一条给 DWM：没有标题列也有阴影
     DwmExtendFrameIntoClientArea(hwnd, &frame);
     SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     if (!init_gpu()) {
-        trace("建立 Direct3D 失敗");
-        MessageBoxW(hwnd, L"這台電腦無法建立 Direct3D 11 繪圖裝置，程式無法執行。", L"CHY 鍵鼠映射", MB_ICONERROR);
+        trace("建立 Direct3D 失败");
+        MessageBoxW(hwnd, L"这台电脑无法建立 Direct3D 11 绘图装置，程式无法执行。", L"CHY 键鼠映射", MB_ICONERROR);
         return 1;
     }
     RECT cr;
     GetClientRect(hwnd, &cr);
     W = cr.right;
     H = cr.bottom;
-    trace("繪圖裝置就緒，著色器%s", vs && ps ? "可用" : "不可用");
+    trace("绘图装置就绪，著色器%s", vs && ps ? "可用" : "不可用");
     make_targets();
     build_widgets();
     build_flash();
-    trace("控件就緒");
+    trace("控件就绪");
     io::set_port(cfg_port);
     io::set_scale(cfg_scale);
     io::set_block_system(cfg_block);
@@ -1493,7 +1493,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int show)
     register_hotkey();
     SetTimer(hwnd, 1, 500, nullptr);
     ShowWindow(hwnd, show);
-    trace("視窗已顯示");
+    trace("视窗已显示");
     kick();
 
     MSG m;

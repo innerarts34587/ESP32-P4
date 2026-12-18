@@ -1,12 +1,12 @@
-// iOS／iPadOS 多指防卡視角與低頓挫回歸／壓力測試：
-// 直接擷取 touch-side/main/usb.c 的 send_pad 搭配 touch-side/main/ios_look.h 與 mapper.c 實測：
-//   1. 任何情況下送出的報告絕不出現剛好 3 指（避免 iOS 輔助使用「縮放」三指手勢整組取消）。
-//   2. 進入三指以上（W+Q、左鍵+Q、W+左鍵，不論先滑後按、先按後滑、同毫秒按下、USB 忙延遲）時：
-//      - 視角指的按下（0->1）絕不與任何墊底指的按下落在同一份報告，且墊底必已提前落定；
-//      - 視角指按住期間（含雙指接力換手、單指穩定換手、加按左鍵開火再放開 4->3 指），墊底指絕不中途重按搶走《和平精英》視角控制權。
-//   3. 低頓挫驗證：先滑視角再按第 2 鍵（含單指穩定模式）從抬手到首筆 USB 位移報告 <= 28ms（消除舊版 ~73ms 頓挫），
-//      分兩份 USB 報告線性補回位移不瞬移、總位移 100% 守恆；壓槍微停／折返（60~250ms）不誤抬手。
-//   4. 6 指隨機亂按 + 30% USB 忙碌下，墊底格與真按鍵格切換必先送 Tip=0 放開，絕不跨座標硬拖。
+// iOS／iPadOS 多指防卡视角与低顿挫回归／压力测试：
+// 直接撷取 touch-side/main/usb.c 的 send_pad 搭配 touch-side/main/ios_look.h 与 mapper.c 实测：
+//   1. 任何情况下送出的报告绝不出现刚好 3 指（避免 iOS 辅助使用「缩放」三指手势整组取消）。
+//   2. 进入三指以上（W+Q、左键+Q、W+左键，不论先滑后按、先按后滑、同毫秒按下、USB 忙延迟）时：
+//      - 视角指的按下（0->1）绝不与任何垫底指的按下落在同一份报告，且垫底必已提前落定；
+//      - 视角指按住期间（含双指接力换手、单指稳定换手、加按左键开火再放开 4->3 指），垫底指绝不中途重按抢走《和平精英》视角控制权。
+//   3. 低顿挫验证：先滑视角再按第 2 键（含单指稳定模式）从抬手到首笔 USB 位移报告 <= 28ms（消除旧版 ~73ms 顿挫），
+//      分两份 USB 报告线性补回位移不瞬移、总位移 100% 守恒；压枪微停／折返（60~250ms）不误抬手。
+//   4. 6 指随机乱按 + 30% USB 忙碌下，垫底格与真按键格切换必先送 Tip=0 放开，绝不跨座标硬拖。
 #include <assert.h>
 #include <math.h>
 #include <stdbool.h>
@@ -78,7 +78,7 @@ static bool tud_hid_n_report(int i, int id, const void *v, int size)
     for (int k = 0; k < IOS_FINGERS; k++) {
         if (r->f[k].flags & 1) active++;
     }
-    assert(active != 3); // 鐵律 1：任何時刻絕不能向 iOS 送出剛好 3 指！
+    assert(active != 3); // 铁律 1：任何时刻绝不能向 iOS 送出刚好 3 指！
     report_hist[active]++;
 
     int first_btn = (cur_look_mode == LOOK_RELAY) ? 3 : 2;
@@ -91,7 +91,7 @@ static bool tud_hid_n_report(int i, int id, const void *v, int size)
         bool d = (r->f[k].flags & 1) != 0;
         bool dum = d && is_dummy_pos(r->f[k].x, r->f[k].y);
 
-        // 鐵律 4：同一格按住期間，絕不能在未送 Tip=0 的情況下從墊底直接變成真按鍵（反之亦然）
+        // 铁律 4：同一格按住期间，绝不能在未送 Tip=0 的情况下从垫底直接变成真按键（反之亦然）
         if (d && prev_tip[k]) {
             assert(dum == prev_is_dummy[k]);
         }
@@ -123,9 +123,9 @@ static bool tud_hid_n_report(int i, int id, const void *v, int size)
     }
 
     if (check_camera_law && real_keys_down >= 2) {
-        // 鐵律 2a：三指以上戰鬥態中，視角指按住期間，任何墊底指絕不能新按下（0->1）搶走《和平精英》視角控制權！
+        // 铁律 2a：三指以上战斗态中，视角指按住期间，任何垫底指绝不能新按下（0->1）抢走《和平精英》视角控制权！
         if (look_down) assert(!dummy_began);
-        // 鐵律 2b：視角指新按下（0->1）時，主墊底必須早已在先前報告中落定（絕不同幀競爭 NSSet 順序）！
+        // 铁律 2b：视角指新按下（0->1）时，主垫底必须早已在先前报告中落定（绝不同帧竞争 NSSet 顺序）！
         if (look_began) {
             assert((r->f[PAD_DUMMY].flags & 1) != 0);
             assert(!dummy_began);
@@ -136,7 +136,7 @@ static bool tud_hid_n_report(int i, int id, const void *v, int size)
 
 static profile_t make_pubg_ipad_profile(int look_mode)
 {
-    // 對齊實機 2388x1668 iPad 橫屏鍵位：W 移動、Q 探頭、左鍵開火、右鍵開鏡、空白跳躍
+    // 对齐实机 2388x1668 iPad 横屏键位：W 移动、Q 探头、左键开火、右键开镜、空白跳跃
     profile_t p;
     memset(&p, 0, sizeof p);
     p.rotation = 1;
@@ -157,7 +157,7 @@ static profile_t make_pubg_ipad_profile(int look_mode)
     p.sens_y = 256;
     p.look_mode = (uint8_t)look_mode;
     p.node_count = 4;
-    // Q = 0x14 探頭、左鍵開火、右鍵開鏡、空白 = 0x2C 跳躍（全部放在 x > 0.70 以和上方墊底區明確區分）
+    // Q = 0x14 探头、左键开火、右键开镜、空白 = 0x2C 跳跃（全部放在 x > 0.70 以和上方垫底区明确区分）
     p.nodes[0] = (profile_node_t){.type = NODE_HOLD, .code = 0x14, .x = 50000, .y = 26000};
     p.nodes[1] = (profile_node_t){.type = NODE_HOLD, .code = CODE_MOUSE_LEFT, .x = 57000, .y = 53000};
     p.nodes[2] = (profile_node_t){.type = NODE_HOLD, .code = CODE_MOUSE_RIGHT, .x = 61000, .y = 32000};
@@ -218,7 +218,7 @@ static void flush_all_up(int look_mode)
     memset(prev_is_dummy, 0, sizeof prev_is_dummy);
 }
 
-// 測試六大實戰劇本 × 三種視角模式 × 乾淨/忙碌 USB
+// 测试六大实战剧本 × 三种视角模式 × 干净/忙碌 USB
 static void run_combat_scenarios(int look_mode, int busy_pct, bool hard_block_on_edge)
 {
     flush_all_up(look_mode);
@@ -233,32 +233,32 @@ static void run_combat_scenarios(int look_mode, int busy_pct, bool hard_block_on
 
     step_ios_1ms(&il, &m, &p, &in);
 
-    // 劇本 1：先滑視角 -> 按住 W -> 再按住 Q（使用者最常卡死的 W+Q+轉視角！）+ 長距離拉槍觸發多次接力/邊界換手
+    // 剧本 1：先滑视角 -> 按住 W -> 再按住 Q（使用者最常卡死的 W+Q+转视角！）+ 长距离拉枪触发多次接力/边界换手
     total_look_travel = 0;
     for (int i = 0; i < 120; i++) { in.x += 4; step_ios_1ms(&il, &m, &p, &in); }
     in.keys[0] = 0x1A; // + W
     for (int i = 0; i < 120; i++) { in.x += 4; step_ios_1ms(&il, &m, &p, &in); }
-    if (hard_block_on_edge) usb_block_until = T + 9; // 模擬按 Q 瞬間 USB 塞住 9ms
-    in.keys[1] = 0x14; // + Q（進入三指！）
+    if (hard_block_on_edge) usb_block_until = T + 9; // 模拟按 Q 瞬间 USB 塞住 9ms
+    in.keys[1] = 0x14; // + Q（进入三指！）
     float travel_before_q = total_look_travel;
     for (int i = 0; i < 900; i++) { in.x += 4; step_ios_1ms(&il, &m, &p, &in); }
     assert(total_look_travel - travel_before_q > 1500.0f);
 
-    // 劇本 2：W+Q+持續滑視角期間，反覆點按與按住左鍵開火（3 指 <-> 4 指來回切換，放開左鍵絕不卡住！）
+    // 剧本 2：W+Q+持续滑视角期间，反复点按与按住左键开火（3 指 <-> 4 指来回切换，放开左键绝不卡住！）
     for (int shot = 0; shot < 4; shot++) {
-        in.buttons = 1; // 按下左鍵（4 真指）
+        in.buttons = 1; // 按下左键（4 真指）
         for (int i = 0; i < 140; i++) { in.x += 3; in.y += 1; step_ios_1ms(&il, &m, &p, &in); }
         float before_rel = total_look_travel;
-        in.buttons = 0; // 放開左鍵（退回 W+Q+視角 3 真指！）
+        in.buttons = 0; // 放开左键（退回 W+Q+视角 3 真指！）
         for (int i = 0; i < 140; i++) { in.x += 3; step_ios_1ms(&il, &m, &p, &in); }
         assert(total_look_travel - before_rel > 120.0f);
     }
 
-    // 劇本 3a：W+Q 按住不放，滑鼠微停 150ms（模擬左右折返／慢速壓槍），視角指絕不誤抬手造成頓挫！
+    // 剧本 3a：W+Q 按住不放，滑鼠微停 150ms（模拟左右折返／慢速压枪），视角指绝不误抬手造成顿挫！
     for (int i = 0; i < 150; i++) step_ios_1ms(&il, &m, &p, &in);
     assert(m.touch[1].down || (look_mode == LOOK_RELAY && m.touch[2].down));
 
-    // 劇本 3b：滑鼠真正停手 > 310ms（LOOK_IDLE_MS）後自然抬手，雙墊底維持 4 指，再次滑動立即重落！
+    // 剧本 3b：滑鼠真正停手 > 310ms（LOOK_IDLE_MS）后自然抬手，双垫底维持 4 指，再次滑动立即重落！
     for (int i = 0; i < 200; i++) step_ios_1ms(&il, &m, &p, &in);
     assert(!m.touch[1].down && (!(look_mode == LOOK_RELAY) || !m.touch[2].down));
     float before_resume = total_look_travel;
@@ -269,9 +269,9 @@ static void run_combat_scenarios(int look_mode, int busy_pct, bool hard_block_on
     in.buttons = 0;
     for (int i = 0; i < 120; i++) step_ios_1ms(&il, &m, &p, &in);
 
-    // 劇本 4：按著左鍵開火 + Q 探頭 + 轉視角（先滑再按左鍵+Q）
+    // 剧本 4：按著左键开火 + Q 探头 + 转视角（先滑再按左键+Q）
     for (int i = 0; i < 80; i++) { in.x += 4; step_ios_1ms(&il, &m, &p, &in); }
-    in.buttons = 1; // 左鍵
+    in.buttons = 1; // 左键
     for (int i = 0; i < 80; i++) { in.x += 4; step_ios_1ms(&il, &m, &p, &in); }
     in.keys[0] = 0x14; // + Q
     float before_fq = total_look_travel;
@@ -281,14 +281,14 @@ static void run_combat_scenarios(int look_mode, int busy_pct, bool hard_block_on
     in.keys[0] = 0; in.buttons = 0;
     for (int i = 0; i < 120; i++) step_ios_1ms(&il, &m, &p, &in);
 
-    // 劇本 5：先按住 W+Q（僅隔 2ms 極快開始滑滑鼠，以及同毫秒按下並滑動）
+    // 剧本 5：先按住 W+Q（仅隔 2ms 极快开始滑滑鼠，以及同毫秒按下并滑动）
     in.keys[0] = 0x1A; in.keys[1] = 0x14;
     if (hard_block_on_edge) usb_block_until = T + 8;
     step_ios_1ms(&il, &m, &p, &in);
     step_ios_1ms(&il, &m, &p, &in);
     for (int i = 0; i < 250; i++) { in.x += 4; step_ios_1ms(&il, &m, &p, &in); }
 
-    // 劇本 6：四鍵滿載（W + Q + 左鍵 + 右鍵 + 視角）再逐一放開回三指、雙指
+    // 剧本 6：四键满载（W + Q + 左键 + 右键 + 视角）再逐一放开回三指、双指
     in.buttons = 3;
     for (int i = 0; i < 200; i++) { in.x -= 4; step_ios_1ms(&il, &m, &p, &in); }
     in.buttons = 0;
@@ -297,8 +297,8 @@ static void run_combat_scenarios(int look_mode, int busy_pct, bool hard_block_on
     for (int i = 0; i < 120; i++) step_ios_1ms(&il, &m, &p, &in);
 }
 
-// 驗證三種模式（特別是單指穩定 LOOK_STEADY）在先滑再按 W+Q / 左鍵+Q 時：
-// 從按下第 2 鍵到首筆 USB 視角位移報告送出 <= 28ms（舊版為 ~73ms），且首步分攤平滑、不單幀全噴
+// 验证三种模式（特别是单指稳定 LOOK_STEADY）在先滑再按 W+Q / 左键+Q 时：
+// 从按下第 2 键到首笔 USB 视角位移报告送出 <= 28ms（旧版为 ~73ms），且首步分摊平滑、不单帧全喷
 static void verify_low_latency_retap(void)
 {
     for (int mode = 0; mode <= 2; mode++) {
@@ -329,12 +329,12 @@ static void verify_low_latency_retap(void)
             }
         }
         assert(first_move_latency > 0 && first_move_latency <= 28);
-        // 28ms 總輸入位移約 84px (~144 pad 單位)，首筆 8ms 報告只分攤約一半，不會單幀全數瞬移
+        // 28ms 总输入位移约 84px (~144 pad 单位)，首笔 8ms 报告只分摊约一半，不会单帧全数瞬移
         assert(first_step > 20.0f && first_step < 115.0f);
     }
 }
 
-// 驗證自動抬手期間滑鼠位移 100% 保留（USB 實際收到的總行程與不按鍵單指滑動一致）
+// 验证自动抬手期间滑鼠位移 100% 保留（USB 实际收到的总行程与不按键单指滑动一致）
 static void verify_displacement_preserved(void)
 {
     flush_all_up(LOOK_STEADY);
@@ -360,7 +360,7 @@ static void verify_displacement_preserved(void)
     in.keys[0] = 0x1A; // W
     total_look_travel = 0;
     for (int i = 0; i < 40; i++) { in.x += 2; step_ios_1ms(&il2, &m2, &p, &in); }
-    in.keys[1] = 0x14; // 按下 Q 觸發自動抬手，同時滑鼠繼續高速滑 60ms！
+    in.keys[1] = 0x14; // 按下 Q 触发自动抬手，同时滑鼠继续高速滑 60ms！
     for (int i = 0; i < 120; i++) {
         if (i < 60) in.x += 3;
         step_ios_1ms(&il2, &m2, &p, &in);
@@ -369,7 +369,7 @@ static void verify_displacement_preserved(void)
     assert(fabsf(travel_retap - travel_plain) <= 2.0f);
 }
 
-// 20 萬次隨機按鍵＋滑鼠＋USB 忙碌壓力測試
+// 20 万次随机按键＋滑鼠＋USB 忙碌压力测试
 static void verify_random_mash(void)
 {
     flush_all_up(LOOK_RELAY);
@@ -394,19 +394,19 @@ static void verify_random_mash(void)
     }
 }
 
-// 驗證方案 B iOS 絕對座標游標：
-//   1. 呼出游標（及同位置重複呼出）必先送無按鍵微偏喚醒包，再送自訂十字座標；
-//   2. 邊按住 W 走位（觸控板持續輸出）邊移動游標與左鍵點擊不互搶、不斷觸；
-//   3. 移動與按下左鍵同幀發生時，必「先送新位置（btn=0）、下一拍再按（btn=1）」；
-//   4. 貼邊座標自動限制在安全邊距內，按住左鍵時收起游標必補送 btn=0 釋放（含 USB 忙碌重試）。
+// 验证方案 B iOS 绝对座标游标：
+//   1. 呼出游标（及同位置重复呼出）必先送无按键微偏唤醒包，再送自订十字座标；
+//   2. 边按住 W 走位（触控板持续输出）边移动游标与左键点击不互抢、不断触；
+//   3. 移动与按下左键同帧发生时，必「先送新位置（btn=0）、下一拍再按（btn=1）」；
+//   4. 贴边座标自动限制在安全边距内，按住左键时收起游标必补送 btn=0 释放（含 USB 忙碌重试）。
 static void verify_ios_custom_cursor(void)
 {
     flush_all_up(LOOK_RELAY);
     profile_t p = make_pubg_ipad_profile(LOOK_RELAY);
-    p.toggle_code = 0x35; // `~` 鍵
+    p.toggle_code = 0x35; // `~` 键
     p.cursor_x = (uint16_t)lroundf(0.75f * 65535);
     p.cursor_y = (uint16_t)lroundf(0.35f * 65535);
-    p.cursor_sens = 512;  // 2.0x 游標靈敏度
+    p.cursor_sens = 512;  // 2.0x 游标灵敏度
 
     mapper_t m;
     init_ios_mapper(&m);
@@ -417,12 +417,12 @@ static void verify_ios_custom_cursor(void)
     usb_busy_pct = 25;
     abs_log_n = 0;
 
-    // 先按住 W 邊走位邊開游標舔包
+    // 先按住 W 边走位边开游标舔包
     in.keys[0] = 0x1A; // W
     for (int i = 0; i < 30; i++) step_ios_1ms(&il, &m, &p, &in);
     assert(m.touch[0].down);
 
-    // 第一次按 `~` 呼出游標到 (0.75, 0.35)
+    // 第一次按 `~` 呼出游标到 (0.75, 0.35)
     in.keys[1] = 0x35;
     step_ios_1ms(&il, &m, &p, &in);
     in.keys[1] = 0;
@@ -430,10 +430,10 @@ static void verify_ios_custom_cursor(void)
     assert(m.cursor_active && m.touch[0].down);
     assert(abs_log_n >= 2);
     uint16_t want_x = abs_coord(p.cursor_x / 65535.0f), want_y = abs_coord(p.cursor_y / 65535.0f);
-    assert(abs_log[0].buttons == 0 && abs_log[0].x != want_x && abs_log[0].y == want_y); // 微偏喚醒包
-    assert(abs_log[1].buttons == 0 && abs_log[1].x == want_x && abs_log[1].y == want_y); // 精準落定十字
+    assert(abs_log[0].buttons == 0 && abs_log[0].x != want_x && abs_log[0].y == want_y); // 微偏唤醒包
+    assert(abs_log[1].buttons == 0 && abs_log[1].x == want_x && abs_log[1].y == want_y); // 精准落定十字
 
-    // 收起游標、完全不動滑鼠，再次呼出到同一個 (0.75, 0.35)：依然必送微偏喚醒包 + 精準落定！
+    // 收起游标、完全不动滑鼠，再次呼出到同一个 (0.75, 0.35)：依然必送微偏唤醒包 + 精准落定！
     in.keys[1] = 0x35; step_ios_1ms(&il, &m, &p, &in);
     in.keys[1] = 0; for (int i = 0; i < 15; i++) step_ios_1ms(&il, &m, &p, &in);
     assert(!m.cursor_active);
@@ -444,7 +444,7 @@ static void verify_ios_custom_cursor(void)
     assert(abs_log[0].buttons == 0 && abs_log[0].x != want_x);
     assert(abs_log[1].buttons == 0 && abs_log[1].x == want_x && abs_log[1].y == want_y);
 
-    // 同幀大幅移動到右下邊角 + 按下左鍵：必先送 btn=0 到新位置（且限制在安全邊距內），下一包才送 btn=1！
+    // 同帧大幅移动到右下边角 + 按下左键：必先送 btn=0 到新位置（且限制在安全边距内），下一包才送 btn=1！
     usb_busy_pct = 0;
     abs_log_n = 0;
     in.x += 2000;
@@ -456,20 +456,20 @@ static void verify_ios_custom_cursor(void)
     assert(abs_log[0].buttons == 0 && abs_log[0].x == edge_max && abs_log[0].y == edge_max);
     assert(abs_log[1].buttons == 1 && abs_log[1].x == edge_max && abs_log[1].y == edge_max);
 
-    // 按著左鍵不放直接收起游標（同時模擬 USB 忙碌）：必在 USB 空出後補送 btn=0 釋放！
+    // 按著左键不放直接收起游标（同时模拟 USB 忙碌）：必在 USB 空出后补送 btn=0 释放！
     usb_busy_pct = 40;
     abs_log_n = 0;
     in.keys[1] = 0x35; step_ios_1ms(&il, &m, &p, &in);
     in.keys[1] = 0;
     for (int i = 0; i < 30; i++) step_ios_1ms(&il, &m, &p, &in);
     assert(!m.cursor_active && abs_log_n >= 1 && abs_log[abs_log_n - 1].buttons == 0);
-    assert(m.touch[0].down); // W 走位全程不斷觸！
+    assert(m.touch[0].down); // W 走位全程不断触！
 }
 
-// 驗證五個預設檔位（0 關閉／12／18／28／45 ms）：
-//   1. 僅這五個合法值通過 ios_look_retap_valid，預設為 18ms；
-//   2. 0ms（關閉）時完全不抬起視角指（0 停頓），同時 usb.c 雙墊底仍確保 0 次三指報告；
-//   3. 12 / 18 / 28 / 45 ms 四檔各自的首筆位移延遲嚴格對齊檔位區間，且全部遵守防搶視角鐵律。
+// 验证五个预设档位（0 关闭／12／18／28／45 ms）：
+//   1. 仅这五个合法值通过 ios_look_retap_valid，预设为 18ms；
+//   2. 0ms（关闭）时完全不抬起视角指（0 停顿），同时 usb.c 双垫底仍确保 0 次三指报告；
+//   3. 12 / 18 / 28 / 45 ms 四档各自的首笔位移延迟严格对齐档位区间，且全部遵守防抢视角铁律。
 static void verify_five_retap_gears(void)
 {
     assert(IOS_LOOK_RETAP_DEFAULT == 18);
@@ -533,7 +533,7 @@ int main(void)
     verify_random_mash();
 
     assert(report_hist[3] == 0);
-    printf("iOS 防三指卡視角與低頓挫測試全部通過（各觸點數報告分佈：1指=%d 2指=%d 3指=%d 4指=%d 5指=%d 6指=%d 7指=%d）\n",
+    printf("iOS 防三指卡视角与低顿挫测试全部通过（各触点数报告分布：1指=%d 2指=%d 3指=%d 4指=%d 5指=%d 6指=%d 7指=%d）\n",
            report_hist[1], report_hist[2], report_hist[3], report_hist[4], report_hist[5], report_hist[6], report_hist[7]);
     return 0;
 }

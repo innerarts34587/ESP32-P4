@@ -9,8 +9,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 換包名時搬的資料：把幾份 SharedPreferences 排成文字，一行一項「檔名 鍵 型別 值」，鍵和值用 Base64，最後一行 END。
- * 不用 Android 的類別，tests/java 在電腦上測。
+ * 换包名时搬的资料：把几份 SharedPreferences 排成文字，一行一项「档名 键 型别 值」，键和值用 Base64，最后一行 END。
+ * 不用 Android 的类别，tests/java 在电脑上测。
  */
 final class Moved {
     private static final String END = "END";
@@ -38,15 +38,15 @@ final class Moved {
         return s.append(END).append('\n').toString();
     }
 
-    /** 沒傳完或格式不對就丟 IOException，不會回傳一半的資料。 */
+    /** 没传完或格式不对就丢 IOException，不会回传一半的资料。 */
     static Map<String, Map<String, Object>> unpack(String s) throws IOException {
         Map<String, Map<String, Object>> all = new LinkedHashMap<>();
-        if (!s.endsWith(END + "\n")) throw new IOException("資料不完整");
+        if (!s.endsWith(END + "\n")) throw new IOException("资料不完整");
         try {
             for (String line : s.split("\n")) {
                 if (line.equals(END)) return all;
                 String[] p = line.split(" ", -1);
-                if (p.length != 4) throw new IOException("資料格式不對");
+                if (p.length != 4) throw new IOException("资料格式不对");
                 Object v;
                 switch (p[2]) {
                     case "s": v = text(p[3]); break;
@@ -60,12 +60,12 @@ final class Moved {
                         v = t;
                         break;
                     }
-                    default: throw new IOException("資料格式不對");
+                    default: throw new IOException("资料格式不对");
                 }
                 all.computeIfAbsent(p[0], k -> new LinkedHashMap<>()).put(text(p[1]), v);
             }
-        } catch (IllegalArgumentException | StringIndexOutOfBoundsException e) { throw new IOException("資料格式不對", e); }
-        throw new IOException("資料不完整");
+        } catch (IllegalArgumentException | StringIndexOutOfBoundsException e) { throw new IOException("资料格式不对", e); }
+        throw new IOException("资料不完整");
     }
 
     private static String b64(String s) { return Base64.getEncoder().encodeToString(s.getBytes(StandardCharsets.UTF_8)); }

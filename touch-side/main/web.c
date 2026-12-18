@@ -1,8 +1,8 @@
-// S3-B 的 Wi-Fi 熱點和網頁版鍵位編輯。
-// 開機時熱點關閉；按一下 BOOT 打開（板上的燈亮藍色），再按一下或 5 分鐘沒人用網頁就關閉。
-// 手機或電腦連上熱點 CHY-xxxx，打開 http://192.168.4.1/CHY.html。網頁、Wi-Fi 和 lwIP 都在核心 0，
-// 映射迴圈和 USB 在核心 1。
-// P4 單板（KM_SINGLE）沒有 Wi-Fi：按 BOOT 重新開機變成 USB 網卡（p4-single/main/usb_net.c），網頁和 API 相同。
+// S3-B 的 Wi-Fi 热点和网页版键位编辑。
+// 开机时热点关闭；按一下 BOOT 打开（板上的灯亮蓝色），再按一下或 5 分钟没人用网页就关闭。
+// 手机或电脑连上热点 CHY-xxxx，打开 http://192.168.4.1/CHY.html。网页、Wi-Fi 和 lwIP 都在核心 0，
+// 映射回圈和 USB 在核心 1。
+// P4 单板（KM_SINGLE）没有 Wi-Fi：按 BOOT 重新开机变成 USB 网卡（p4-single/main/usb_net.c），网页和 API 相同。
 #include "web.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,16 +33,16 @@
 #include "usb_pairs.h"
 
 #define DEFAULT_PASS "chylab123"
-#define TX_POWER     34          // 單位 0.25 dBm = 8.5 dBm：同一個房間夠用，少耗手機的電、少發熱
+#define TX_POWER     34          // 单位 0.25 dBm = 8.5 dBm：同一个房间够用，少耗手机的电、少发热
 #define KEY_RING     64
 #ifdef KM_SINGLE
-#define BOOT_GPIO    35          // WT9932P4-TINY 的 BOOT 鍵
+#define BOOT_GPIO    35          // WT9932P4-TINY 的 BOOT 键
 #else
-#define BOOT_GPIO    0           // 開發板的 BOOT 鍵；開機後可當普通按鍵，只有插電時按住才會進燒錄模式
+#define BOOT_GPIO    0           // 开发板的 BOOT 键；开机后可当普通按键，只有插电时按住才会进烧录模式
 #endif
 #define IDLE_OFF_MS  (5 * 60 * 1000)
 #ifndef KM_SINGLE
-static const int LED_GPIO[] = {38, 48};   // 開發板的 RGB 燈：DevKitC-1 v1.1 在 38，v1.0 在 48，兩個都驅動
+static const int LED_GPIO[] = {38, 48};   // 开发板的 RGB 灯：DevKitC-1 v1.1 在 38，v1.0 在 48，两个都驱动
 #endif
 
 static const char *TAG = "web";
@@ -54,15 +54,15 @@ extern const char js_end[] asm("_binary_profile_js_end");
 extern const char hand_js_start[] asm("_binary_hand_js_start");
 extern const char hand_js_end[] asm("_binary_hand_js_end");
 
-static char ssid[16];             // 網頁上顯示的名稱：Wi-Fi 熱點，或 P4 的編號
+static char ssid[16];             // 网页上显示的名称：Wi-Fi 热点，或 P4 的编号
 #ifndef KM_SINGLE
 static char pass[64];
 #endif
-static volatile uint32_t last_use_ms;      // 最後一次有人用網頁（或連上熱點）
+static volatile uint32_t last_use_ms;      // 最后一次有人用网页（或连上热点）
 static volatile bool want_off;
 #ifndef KM_SINGLE
 static volatile bool want_config, want_restart, want_on;
-// 網頁切換輸出模式要重新開機；開機後熱點預設是關的，用這個記號讓熱點自動打開，網頁重新連上就能繼續
+// 网页切换输出模式要重新开机；开机后热点预设是关的，用这个记号让热点自动打开，网页重新连上就能继续
 #define RESUME_MAGIC 0x57494649u
 static RTC_NOINIT_ATTR uint32_t wifi_resume;
 static bool wifi_on;
@@ -71,11 +71,11 @@ static bool wifi_on;
 static uint32_t now_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 static void used(void) { last_use_ms = now_ms(); }
 
-// ---------------------------------------------------------------- 編輯中按下的鍵
+// ---------------------------------------------------------------- 编辑中按下的键
 
 static portMUX_TYPE ring_lock = portMUX_INITIALIZER_UNLOCKED;
 static uint8_t ring[KEY_RING][2];
-static uint32_t ring_count;                // 累計筆數；網頁用它問「從第幾筆之後」
+static uint32_t ring_count;                // 累计笔数；网页用它问「从第几笔之后」
 
 void web_key_event(uint8_t code, bool down)
 {
@@ -86,13 +86,13 @@ void web_key_event(uint8_t code, bool down)
     portEXIT_CRITICAL(&ring_lock);
 }
 
-// ---------------------------------------------------------------- 網頁
+// ---------------------------------------------------------------- 网页
 
 static esp_err_t send_text(httpd_req_t *r, const char *type, const char *start, const char *end)
 {
     httpd_resp_set_type(r, type);
     httpd_resp_set_hdr(r, "Cache-Control", "no-cache");
-    return httpd_resp_send(r, start, end - start - 1);       // EMBED_TXTFILES 在結尾多加了 \0
+    return httpd_resp_send(r, start, end - start - 1);       // EMBED_TXTFILES 在结尾多加了 \0
 }
 
 static esp_err_t get_html(httpd_req_t *r) { used(); return send_text(r, "text/html; charset=utf-8", html_start, html_end); }
@@ -107,7 +107,7 @@ static esp_err_t send_json(httpd_req_t *r, const char *s)
     return httpd_resp_sendstr(r, s);
 }
 
-// 其他網址一律轉到編輯頁，打錯大小寫或只打 IP 也進得來
+// 其他网址一律转到编辑页，打错大小写或只打 IP 也进得来
 static esp_err_t not_found(httpd_req_t *r, httpd_err_code_t err)
 {
     httpd_resp_set_status(r, "302 Found");
@@ -119,7 +119,7 @@ static esp_err_t get_profile(httpd_req_t *r)
 {
     static uint8_t buf[PROFILE_MAX_LEN];
     uint8_t rev[2];
-    app_profile_rev(rev);                                     // 先取版本再取內容：中間有人寫入的話，下次輪詢會再讀一次
+    app_profile_rev(rev);                                     // 先取版本再取内容：中间有人写入的话，下次轮询会再读一次
     uint16_t n = app_on_get_profile(buf, sizeof buf);
     char hdr[8];
     snprintf(hdr, sizeof hdr, "%u", rev[0]);
@@ -154,7 +154,7 @@ static esp_err_t post_profile(httpd_req_t *r)
     return send_json(r, out);
 }
 
-// 輪盤軌跡（格式見 common/mapper/hand.h）：讀回是空的表示沒有；寫入 n = 0 表示清除，恢復內建輪盤
+// 轮盘轨迹（格式见 common/mapper/hand.h）：读回是空的表示没有；写入 n = 0 表示清除，恢复内建轮盘
 static esp_err_t get_hand(httpd_req_t *r)
 {
     static uint8_t buf[HAND_MAX_LEN];
@@ -173,7 +173,7 @@ static esp_err_t post_hand(httpd_req_t *r)
     return send_json(r, out);
 }
 
-// 網頁約每 150ms 問一次：保持或結束編輯模式、取走新按下的鍵、目前的觸點（測試畫面用）
+// 网页约每 150ms 问一次：保持或结束编辑模式、取走新按下的键、目前的触点（测试画面用）
 static esp_err_t get_poll(httpd_req_t *r)
 {
     char q[64] = "", v[16];
@@ -189,8 +189,8 @@ static esp_err_t get_poll(httpd_req_t *r)
     uint8_t keys[KEY_RING][2];
     portENTER_CRITICAL(&ring_lock);
     uint32_t count = ring_count, from = since;
-    if (from > count) from = count;                           // 板子重開過，舊的序號作廢
-    if (count - from > KEY_RING) from = count - KEY_RING;     // 太久沒問，只給最近的
+    if (from > count) from = count;                           // 板子重开过，旧的序号作废
+    if (count - from > KEY_RING) from = count - KEY_RING;     // 太久没问，只给最近的
     for (uint32_t i = from; i < count; i++) memcpy(keys[i - from], ring[i % KEY_RING], 2);
     portEXIT_CRITICAL(&ring_lock);
 
@@ -211,7 +211,7 @@ static esp_err_t get_poll(httpd_req_t *r)
     uint8_t c[5];
     app_cursor_state(c);
     uint8_t hd[5];
-    app_hand_info(hd);                                        // h：目前軌跡的編號，0 = 沒有；網頁看到變了就重讀
+    app_hand_info(hd);                                        // h：目前轨迹的编号，0 = 没有；网页看到变了就重读
     snprintf(out + n, sizeof out - n, "],\"h\":%lu,\"c\":[%u,%.4f,%.4f]}", (unsigned long)(hd[0] | hd[1] << 8 | hd[2] << 16 | (uint32_t)hd[3] << 24), c[0], (c[1] | c[2] << 8) / 65535.f, (c[3] | c[4] << 8) / 65535.f);
     return send_json(r, out);
 }
@@ -242,10 +242,10 @@ static void apply_wifi(void)
     c.ap.ssid_len = strlen(ssid);
     memcpy(c.ap.password, pass, strlen(pass));
     esp_err_t err = esp_wifi_set_config(WIFI_IF_AP, &c);
-    if (err != ESP_OK) ESP_LOGE(TAG, "Wi-Fi 設定失敗：%s", esp_err_to_name(err));
+    if (err != ESP_OK) ESP_LOGE(TAG, "Wi-Fi 设定失败：%s", esp_err_to_name(err));
 }
 
-// 改密碼：先回覆網頁，稍後才在 wifi_task 套用（套用時所有連線會斷開）
+// 改密码：先回复网页，稍后才在 wifi_task 套用（套用时所有连线会断开）
 static esp_err_t post_wifi(httpd_req_t *r)
 {
     uint8_t buf[64];
@@ -263,14 +263,14 @@ static esp_err_t post_wifi(httpd_req_t *r)
         if (ok) {
             memcpy(pass, buf, n + 1);
             want_config = true;
-            ESP_LOGI(TAG, "Wi-Fi 密碼已更改");
+            ESP_LOGI(TAG, "Wi-Fi 密码已更改");
         }
     }
     return send_json(r, ok ? "{\"ok\":1}" : "{\"ok\":0}");
 }
 #endif
 
-// 輸出模式：內容 "0" = Android、"1" = iOS。存好後回覆，稍後在 wifi_task 重新開機
+// 输出模式：内容 "0" = Android、"1" = iOS。存好后回复，稍后在 wifi_task 重新开机
 static esp_err_t post_output(httpd_req_t *r)
 {
     uint8_t buf[4];
@@ -279,7 +279,7 @@ static esp_err_t post_output(httpd_req_t *r)
     if (ok && (buf[0] == '1') != usb_ios()) {
         ok = app_set_ios(buf[0] == '1');
 #ifdef KM_SINGLE
-        if (ok) usb_net_mode(buf[0] == '1');        // 現在是網卡，不用馬上重開；回遊戲時本來就會重新開機
+        if (ok) usb_net_mode(buf[0] == '1');        // 现在是网卡，不用马上重开；回游戏时本来就会重新开机
 #else
         if (ok) want_restart = true;
 #endif
@@ -303,7 +303,7 @@ static esp_err_t post_usb_option(httpd_req_t *r)
     return send_json(r, ok ? "{\"ok\":1}" : "{\"ok\":0}");
 }
 
-// 墊底手指位置：「x,y」，遊戲畫面比例 0..1
+// 垫底手指位置：「x,y」，游戏画面比例 0..1
 static esp_err_t post_dummy(httpd_req_t *r)
 {
     char buf[32];
@@ -315,7 +315,7 @@ static esp_err_t post_dummy(httpd_req_t *r)
     return send_json(r, ok ? "{\"ok\":1}" : "{\"ok\":0}");
 }
 
-// iOS 三指防卡視角抬手檔位（毫秒）：0（關閉）、12、18（預設）、28、45
+// iOS 三指防卡视角抬手档位（毫秒）：0（关闭）、12、18（预设）、28、45
 static esp_err_t post_retap(httpd_req_t *r)
 {
     char buf[16];
@@ -375,20 +375,20 @@ static bool http_start(void)
 }
 
 #ifdef KM_SINGLE
-// ---------------------------------------------------------------- P4：BOOT 鍵切換遊戲／調鍵位
+// ---------------------------------------------------------------- P4：BOOT 键切换游戏／调键位
 
-// BOOT 放開時才重新開機：按著重開，晶片可能以為要進燒錄模式
+// BOOT 放开时才重新开机：按著重开，晶片可能以为要进烧录模式
 static void button_task(void *arg)
 {
     int low = 0;
     while (true) {
         vTaskDelay(pdMS_TO_TICKS(20));
         if (gpio_get_level(BOOT_GPIO) == 0) { if (low < 1000) low++; continue; }
-        const bool pressed = low >= 2;                     // 按住 40ms 才算，避免彈跳
+        const bool pressed = low >= 2;                     // 按住 40ms 才算，避免弹跳
         low = 0;
         if (pressed) p4_net_reboot(!p4_net_mode());
-        if (want_off) { vTaskDelay(pdMS_TO_TICKS(400)); p4_net_reboot(false); }       // 網頁按「完成」：先讓回覆送出去
-        if (p4_net_mode() && (int32_t)(now_ms() - last_use_ms) > IDLE_OFF_MS) { ESP_LOGI(TAG, "5 分鐘沒人用網頁"); p4_net_reboot(false); }
+        if (want_off) { vTaskDelay(pdMS_TO_TICKS(400)); p4_net_reboot(false); }       // 网页按「完成」：先让回复送出去
+        if (p4_net_mode() && (int32_t)(now_ms() - last_use_ms) > IDLE_OFF_MS) { ESP_LOGI(TAG, "5 分钟没人用网页"); p4_net_reboot(false); }
     }
 }
 
@@ -401,20 +401,20 @@ void web_start(void)
     gpio_config(&boot);
     if (p4_net_mode()) {
         used();
-        if (esp_event_loop_create_default() != ESP_OK || !p4_net_start() || !http_start()) ESP_LOGE(TAG, "網頁打不開，按 BOOT 回遊戲模式");
+        if (esp_event_loop_create_default() != ESP_OK || !p4_net_start() || !http_start()) ESP_LOGE(TAG, "网页打不开，按 BOOT 回游戏模式");
     }
     xTaskCreatePinnedToCore(button_task, "boot_btn", 4096, NULL, 3, NULL, 0);
 }
 
 #else
-// ---------------------------------------------------------------- 燈和 BOOT 鍵
+// ---------------------------------------------------------------- 灯和 BOOT 键
 
 static rmt_channel_handle_t led_ch[2];
 static rmt_encoder_handle_t led_enc;
 
 static void led_init(void)
 {
-    // WS2812：10MHz 計時，0 = 高 0.4us 低 0.8us，1 = 高 0.8us 低 0.4us
+    // WS2812：10MHz 计时，0 = 高 0.4us 低 0.8us，1 = 高 0.8us 低 0.4us
     const rmt_bytes_encoder_config_t e = {
         .bit0 = {.level0 = 1, .duration0 = 4, .level1 = 0, .duration1 = 8},
         .bit1 = {.level0 = 1, .duration0 = 8, .level1 = 0, .duration1 = 4},
@@ -447,48 +447,48 @@ static void wifi_set(bool on)
     if (on == wifi_on) return;
     if (on && !net_init()) return;
     esp_err_t err = on ? esp_wifi_start() : esp_wifi_stop();
-    if (err != ESP_OK) { ESP_LOGE(TAG, "Wi-Fi %s失敗：%s", on ? "打開" : "關閉", esp_err_to_name(err)); return; }
+    if (err != ESP_OK) { ESP_LOGE(TAG, "Wi-Fi %s失败：%s", on ? "打开" : "关闭", esp_err_to_name(err)); return; }
     if (on) { esp_wifi_set_max_tx_power(TX_POWER); used(); }
     wifi_on = on;
     led(on);
-    if (on) ESP_LOGI(TAG, "Wi-Fi 熱點 %s 已打開，密碼 %s，打開 http://192.168.4.1/CHY.html", ssid, pass);
-    else ESP_LOGI(TAG, "Wi-Fi 熱點已關閉");
+    if (on) ESP_LOGI(TAG, "Wi-Fi 热点 %s 已打开，密码 %s，打开 http://192.168.4.1/CHY.html", ssid, pass);
+    else ESP_LOGI(TAG, "Wi-Fi 热点已关闭");
 }
 
 static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data) { used(); }
 
-// 所有開關都在這裡做，避免網頁、按鍵和逾時同時去開關 Wi-Fi
+// 所有开关都在这里做，避免网页、按键和逾时同时去开关 Wi-Fi
 static void wifi_task(void *arg)
 {
     int low = 0;
     while (true) {
         vTaskDelay(pdMS_TO_TICKS(20));
         low = gpio_get_level(BOOT_GPIO) == 0 ? low + 1 : 0;
-        if (low == 2) wifi_set(!wifi_on);                  // 按住 40ms 才算一次，避免彈跳；放開前不會再觸發
+        if (low == 2) wifi_set(!wifi_on);                  // 按住 40ms 才算一次，避免弹跳；放开前不会再触发
         if (want_on) { want_on = false; wifi_set(true); }
-        if (want_off) { want_off = false; vTaskDelay(pdMS_TO_TICKS(300)); wifi_set(false); }   // 先讓回覆送出去
+        if (want_off) { want_off = false; vTaskDelay(pdMS_TO_TICKS(300)); wifi_set(false); }   // 先让回复送出去
         if (want_config) { want_config = false; vTaskDelay(pdMS_TO_TICKS(300)); apply_wifi(); }
         if (want_restart) {
-            ESP_LOGI(TAG, "設定改了，重新開機（熱點會自動打開）");
-            vTaskDelay(pdMS_TO_TICKS(500));         // 先讓回覆送出去
+            ESP_LOGI(TAG, "设定改了，重新开机（热点会自动打开）");
+            vTaskDelay(pdMS_TO_TICKS(500));         // 先让回复送出去
             wifi_resume = RESUME_MAGIC;
             usb_disconnect();
             vTaskDelay(pdMS_TO_TICKS(300));
             esp_restart();
         }
-        if (wifi_on && (int32_t)(now_ms() - last_use_ms) > IDLE_OFF_MS) { ESP_LOGI(TAG, "5 分鐘沒人用網頁"); wifi_set(false); }
+        if (wifi_on && (int32_t)(now_ms() - last_use_ms) > IDLE_OFF_MS) { ESP_LOGI(TAG, "5 分钟没人用网页"); wifi_set(false); }
     }
 }
 
-// 第一次按 BOOT 才啟動 Wi-Fi 和網頁伺服器：平常打遊戲時 Wi-Fi 驅動完全不載入
+// 第一次按 BOOT 才启动 Wi-Fi 和网页伺服器：平常打游戏时 Wi-Fi 驱动完全不载入
 static bool net_init(void)
 {
     static bool ready, failed;
     if (ready || failed) return ready;
-    failed = true;                          // Wi-Fi 出問題只關掉網頁功能，不影響映射；失敗後不再重試
+    failed = true;                          // Wi-Fi 出问题只关掉网页功能，不影响映射；失败后不再重试
     TRY(esp_netif_init());
     TRY(esp_event_loop_create_default());
-    if (!esp_netif_create_default_wifi_ap()) { ESP_LOGE(TAG, "建立網路介面失敗"); return false; }
+    if (!esp_netif_create_default_wifi_ap()) { ESP_LOGE(TAG, "建立网路介面失败"); return false; }
     wifi_init_config_t ic = WIFI_INIT_CONFIG_DEFAULT();
     TRY(esp_wifi_init(&ic));
     TRY(esp_wifi_set_storage(WIFI_STORAGE_RAM));
@@ -521,8 +521,8 @@ void web_start(void)
     led(false);
     const bool resume = wifi_resume == RESUME_MAGIC && esp_reset_reason() == ESP_RST_SW;
     wifi_resume = 0;
-    xTaskCreatePinnedToCore(wifi_task, "wifi_btn", 6144, NULL, 3, NULL, 0);   // Wi-Fi 和網頁伺服器在這裡第一次初始化
+    xTaskCreatePinnedToCore(wifi_task, "wifi_btn", 6144, NULL, 3, NULL, 0);   // Wi-Fi 和网页伺服器在这里第一次初始化
     if (resume) want_on = true;
-    ESP_LOGI(TAG, "按 BOOT 打開 Wi-Fi 熱點 %s 調整鍵位", ssid);
+    ESP_LOGI(TAG, "按 BOOT 打开 Wi-Fi 热点 %s 调整键位", ssid);
 }
 #endif

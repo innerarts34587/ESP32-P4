@@ -16,6 +16,6 @@ sdkconfig.old
 local.properties
 __pycache__/
 
-# 由 make-tuner.sh 產生（內嵌背景圖）
+# 由 make-tuner.sh 产生（内嵌背景图）
 android-app/design/glass-tuner.html
 /release/

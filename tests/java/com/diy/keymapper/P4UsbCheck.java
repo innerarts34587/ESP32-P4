@@ -28,7 +28,7 @@ public class P4UsbCheck {
             check(want.equals(BoardId.verified(info,24,v,p,"HYA0011",serial,mode)),"S3-B regression");
             n++;
         }
-        // 固件庫 2026-12-14 的 P4：三個介面（觸控、鼠標鍵盤、APP），不認得 0x4E
+        // 固件库 2026-12-14 的 P4：三个介面（触控、鼠标键盘、APP），不认得 0x4E
         check(BoardId.candidate(0x303A,0x4010,"Input Bridge P4",3,true,true)==0,"old P4 with three interfaces");
         check(BoardId.candidate(0x303A,0x4010,"Input Bridge P4",3,true,false)<0,"old P4 without vendor");
         check(BoardId.candidate(0x303A,0x4010,"HYA0011 P4",3,true,true)<0,"random name with three interfaces");

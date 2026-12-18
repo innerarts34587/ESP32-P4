@@ -9,13 +9,13 @@ bool hid_iface_boot_keyboard(hid_iface_t *f, const uint8_t *desc, size_t len)
 {
     *f = (hid_iface_t){.kbd = true};
     f->parsed = desc && kbd_parse_descriptor(desc, len, &f->keymap);
-    // 帶 Report ID：照描述符讀，不切 Boot（見 hid_iface.h 的 2、3）；同一個介面有鼠標也一起用
+    // 带 Report ID：照描述符读，不切 Boot（见 hid_iface.h 的 2、3）；同一个介面有鼠标也一起用
     if (f->parsed && f->keymap.has_id) {
         f->mouse = mouse_parse_descriptor(desc, len, &f->layout) && f->layout.report_id;
         if (!f->mouse) f->layout = (mouse_layout_t){0};
         return false;
     }
-    // 一般鍵盤：Boot 和報告格式一樣，切 Boot 最保險
+    // 一般键盘：Boot 和报告格式一样，切 Boot 最保险
     f->fixed = true;
     return true;
 }
@@ -24,7 +24,7 @@ bool hid_iface_boot_mouse(hid_iface_t *f, const uint8_t *desc, size_t len)
 {
     *f = (hid_iface_t){.mouse = true};
     if (desc && mouse_parse_descriptor(desc, len, &f->layout)) return false;
-    f->layout = BOOT_MOUSE;                                // 看不懂描述符，改用 Boot 格式（側鍵不可用）
+    f->layout = BOOT_MOUSE;                                // 看不懂描述符，改用 Boot 格式（侧键不可用）
     return true;
 }
 
@@ -46,7 +46,7 @@ bool hid_iface_input(const hid_iface_t *f, const uint8_t *d, size_t len, hid_sta
         if (f->fixed && (len == 8 || !f->parsed)) {
             if (len >= 8) {
                 s->mods = d[0];
-                if (d[2] != KEY_ROLLOVER) memcpy(s->keys, &d[2], 6);   // 按太多鍵時保留上一次狀態
+                if (d[2] != KEY_ROLLOVER) memcpy(s->keys, &d[2], 6);   // 按太多键时保留上一次状态
             }
         } else if (f->parsed) {
             kbd_decode(&f->keymap, d, len, &s->mods, s->keys);

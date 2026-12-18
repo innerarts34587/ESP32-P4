@@ -1,18 +1,18 @@
-// iOS／iPadOS 多指防卡視角無感調度（大鳥映射同思路「視角自動抬手重落」＋ 配合 usb.c 雙墊底提前落定鎖住）：
-// 1. 原因：iPadOS 18 +《和平精英》開啟輔助使用「縮放」時，若視角指已在滑動中才新落下第 3 指與空白處墊底指，
-//    遊戲會把後落下的靜止觸點當成新的視角控制指，導致滑鼠怎麼滑視角都不動。
-// 2. 五檔可調（預設 18 ms，可於板端網頁切換：0 關閉／12 ms／18 ms／28 ms／45 ms）：
-//    a) 0（關閉）：不抬起視角指（僅保留 usb.c 雙墊底湊 4 指避開縮放三指手勢），適合《三角洲行動》或 iPhone 等不搶視角的環境。
-//    b) 12 / 18 / 28 / 45 ms：當非視角按鍵數由 <2 增至 >=2 且視角指已在手機按住時，立即抬起視角指（連同 8ms USB 節流未送微位移一併保留於 carry_x/y），
-//       待 USB 確認墊底落定且滿指定毫秒後，讓視角指往移動反側偏置單獨重落（留出 ~85% 行程），重落送達後僅等 4 ms 並在 12 ms 內線性補完位移。
+// iOS／iPadOS 多指防卡视角无感调度（大鸟映射同思路「视角自动抬手重落」＋ 配合 usb.c 双垫底提前落定锁住）：
+// 1. 原因：iPadOS 18 +《和平精英》开启辅助使用「缩放」时，若视角指已在滑动中才新落下第 3 指与空白处垫底指，
+//    游戏会把后落下的静止触点当成新的视角控制指，导致滑鼠怎么滑视角都不动。
+// 2. 五档可调（预设 18 ms，可于板端网页切换：0 关闭／12 ms／18 ms／28 ms／45 ms）：
+//    a) 0（关闭）：不抬起视角指（仅保留 usb.c 双垫底凑 4 指避开缩放三指手势），适合《三角洲行动》或 iPhone 等不抢视角的环境。
+//    b) 12 / 18 / 28 / 45 ms：当非视角按键数由 <2 增至 >=2 且视角指已在手机按住时，立即抬起视角指（连同 8ms USB 节流未送微位移一并保留于 carry_x/y），
+//       待 USB 确认垫底落定且满指定毫秒后，让视角指往移动反侧偏置单独重落（留出 ~85% 行程），重落送达后仅等 4 ms 并在 12 ms 内线性补完位移。
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
 #include "mapper.h"
 
-#define IOS_LOOK_RETAP_DEFAULT 18   // 預設檔位：18ms（略多於 60Hz 一幀 16.7ms）
-#define IOS_LOOK_SETTLE_MS      4   // 重落起點送達 USB 後到開始移動的間隔（跳過單指穩定的 18ms 按下停頓）
-#define IOS_LOOK_CATCHUP_STEPS 12   // 分 12ms（跨兩份 8ms USB 報告）線性補完抬手期間位移，不瞬移
+#define IOS_LOOK_RETAP_DEFAULT 18   // 预设档位：18ms（略多于 60Hz 一帧 16.7ms）
+#define IOS_LOOK_SETTLE_MS      4   // 重落起点送达 USB 后到开始移动的间隔（跳过单指稳定的 18ms 按下停顿）
+#define IOS_LOOK_CATCHUP_STEPS 12   // 分 12ms（跨两份 8ms USB 报告）线性补完抬手期间位移，不瞬移
 
 typedef struct {
     uint32_t settled_ms;
@@ -66,7 +66,7 @@ static inline void ios_lift_look_slots(mapper_t *m, const profile_t *p, uint32_t
     m->look_lift_ms = now;
 }
 
-// 取代直接呼叫 mapper_step（僅在 usb_ios() 為真時呼叫；Android 仍直接走原生 mapper_step）
+// 取代直接呼叫 mapper_step（仅在 usb_ios() 为真时呼叫；Android 仍直接走原生 mapper_step）
 static inline void ios_look_step(ios_look_t *s, mapper_t *m, const profile_t *p,
                                  const kmlink_state_t *in, uint32_t now,
                                  uint8_t retap_ms, bool lift_settled,
@@ -106,9 +106,9 @@ static inline void ios_look_step(ios_look_t *s, mapper_t *m, const profile_t *p,
                 s->fast_settle = true;
                 m->look_lifting = false;
                 if (m->bag_look == 3) m->bag_look = 0;
-                m->look_rejoin = true;          // 往移動反側偏置起點，留出 ~85% 視角框行程
+                m->look_rejoin = true;          // 往移动反侧偏置起点，留出 ~85% 视角框行程
             } else {
-                m->look_lift_ms = now;          // 持續延長抬起計時，期間滑鼠位移完整累加於 carry_x/y
+                m->look_lift_ms = now;          // 持续延长抬起计时，期间滑鼠位移完整累加于 carry_x/y
             }
         }
     }

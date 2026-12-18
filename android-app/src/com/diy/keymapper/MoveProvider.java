@@ -16,7 +16,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-/** 舊包名的 APP 把鍵位和設定交給新包名的 APP（見 {@link Move}）。只給用同一把金鑰簽名的 APP，只能讀。 */
+/** 旧包名的 APP 把键位和设定交给新包名的 APP（见 {@link Move}）。只给用同一把金钥签名的 APP，只能读。 */
 public class MoveProvider extends ContentProvider {
     @Override public boolean onCreate() { return true; }
 
@@ -32,7 +32,7 @@ public class MoveProvider extends ContentProvider {
         } catch (IOException e) {
             throw new FileNotFoundException(e.getMessage());
         } finally {
-            if (f != null) f.delete();                    // 已經打開的照樣讀得到
+            if (f != null) f.delete();                    // 已经打开的照样读得到
         }
     }
 

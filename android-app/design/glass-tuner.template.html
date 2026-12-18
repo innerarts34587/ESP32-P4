@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>玻璃參數調節</title>
+<title>玻璃参数调节</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -11,14 +11,14 @@
   h1 { font-size: 18px; margin: 0 0 4px; }
   .hint { color: #9a9aa6; margin: 0 0 14px; font-size: 13px; }
 
-  /* ---------- 手機預覽：1 CSS px = 1 dp ---------- */
+  /* ---------- 手机预览：1 CSS px = 1 dp ---------- */
   #phone { position: relative; width: 393px; height: 852px; border-radius: 44px; overflow: hidden; flex: none; box-shadow: 0 0 0 10px #000, 0 0 0 11px #333, 0 30px 80px #000; }
   #gl { position: absolute; inset: 0; width: 100%; height: 100%; }
   #ui { position: absolute; inset: 0; color: #fff; }
   #ui * { position: absolute; }
   .t { text-shadow: 0 .5px 3px rgba(0,0,0,var(--ts)); white-space: nowrap; }
   .wall { text-shadow: 0 1px 6px rgba(0,0,0,.45); }
-  .g { /* 玻璃的位置，由著色器畫 */ }
+  .g { /* 玻璃的位置，由著色器画 */ }
   .node { height: 46px; border-radius: 23px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; background: rgba(255,255,255,.1); border: 2px solid rgba(160,160,170,.33); color: #c0c0c8; }
   .node.on { border-color: #6fdc8c; color: #fff; }
   .key { width: 20px; height: 20px; border-radius: 50%; background: #e9eaf0; color: #15161c; font-size: 9px; white-space: nowrap; display: flex; align-items: center; justify-content: center; }
@@ -50,20 +50,20 @@
 </div>
 
 <div id="panel">
-  <h1>玻璃參數調節</h1>
-  <p class="hint">左邊用和 APP 相同的折射、亮邊算法即時預覽（1 像素 = 1 dp）。調好後按「複製參數」把下面那段貼給 Claude。設定會自動記在這個瀏覽器裡。</p>
+  <h1>玻璃参数调节</h1>
+  <p class="hint">左边用和 APP 相同的折射、亮边算法即时预览（1 像素 = 1 dp）。调好后按「复制参数」把下面那段贴给 Claude。设定会自动记在这个浏览器里。</p>
   <div id="err"></div>
   <div id="controls"></div>
   <div class="row">
-    <button class="main" id="copy">複製參數</button>
-    <button id="reset">恢復 APP 目前的值</button>
-    <button id="toggle">隱藏文字</button>
+    <button class="main" id="copy">复制参数</button>
+    <button id="reset">恢复 APP 目前的值</button>
+    <button id="toggle">隐藏文字</button>
   </div>
   <textarea id="out" readonly></textarea>
 </div>
 
 <script>
-// ============================================================ 參數（預設值 = APP 1.9.4）
+// ============================================================ 参数（预设值 = APP 1.9.4）
 const DEFAULTS = {                                   // = APP 2.0 目前的值
   global: { wallDim: 0, saturation: 1.35, dispersion: 0.4, textShadow: 0.6 },
   card:   { smoke: 0, blur: 2, shine: 0.47, depth: 14, bend: 21, radius: 25, shadow: 0.58, elevation: 4 },
@@ -74,51 +74,51 @@ const DEFAULTS = {                                   // = APP 2.0 目前的值
   knob:   { fill: 0.1, rim: 0.79 },
 };
 const SPEC = [
-  ['global', '整體', '', [
-    ['wallDim', '背景壓暗', 0, 0.6, 0.01, '%'],
-    ['saturation', '飽和度（增色）', 1, 2.5, 0.05, 'x'],
-    ['dispersion', '邊緣色散', 0, 0.4, 0.01, ''],
-    ['textShadow', '文字陰影', 0, 1, 0.05, '%'],
+  ['global', '整体', '', [
+    ['wallDim', '背景压暗', 0, 0.6, 0.01, '%'],
+    ['saturation', '饱和度（增色）', 1, 2.5, 0.05, 'x'],
+    ['dispersion', '边缘色散', 0, 0.4, 0.01, ''],
+    ['textShadow', '文字阴影', 0, 1, 0.05, '%'],
   ]],
-  ['card', '卡片', '頁面上的大卡片', [
-    ['smoke', '煙燻（黑色染色）', 0, 0.8, 0.01, '%'],
-    ['blur', '模糊（標準差）', 0, 60, 1, 'dp'],
-    ['shine', '亮邊', 0, 1, 0.01, ''],
-    ['depth', '折射寬度', 2, 40, 1, 'dp'],
-    ['bend', '折射強度', 0, 60, 1, 'dp'],
-    ['radius', '圓角', 8, 44, 1, 'dp'],
-    ['shadow', '投影深淺', 0, 1, 0.01, ''],
+  ['card', '卡片', '页面上的大卡片', [
+    ['smoke', '烟熏（黑色染色）', 0, 0.8, 0.01, '%'],
+    ['blur', '模糊（标准差）', 0, 60, 1, 'dp'],
+    ['shine', '亮边', 0, 1, 0.01, ''],
+    ['depth', '折射宽度', 2, 40, 1, 'dp'],
+    ['bend', '折射强度', 0, 60, 1, 'dp'],
+    ['radius', '圆角', 8, 44, 1, 'dp'],
+    ['shadow', '投影深浅', 0, 1, 0.01, ''],
     ['elevation', '投影高度', 0, 30, 1, 'dp'],
   ]],
-  ['float', '浮層', '標籤列、面板、寫入提示', [
-    ['smoke', '煙燻（黑色染色）', 0, 0.8, 0.01, '%'],
-    ['blur', '模糊（標準差）', 0, 60, 1, 'dp'],
-    ['shine', '亮邊', 0, 1, 0.01, ''],
-    ['depth', '折射寬度', 2, 40, 1, 'dp'],
-    ['bend', '折射強度', 0, 60, 1, 'dp'],
-    ['shadow', '投影深淺', 0, 1, 0.01, ''],
+  ['float', '浮层', '标签列、面板、写入提示', [
+    ['smoke', '烟熏（黑色染色）', 0, 0.8, 0.01, '%'],
+    ['blur', '模糊（标准差）', 0, 60, 1, 'dp'],
+    ['shine', '亮边', 0, 1, 0.01, ''],
+    ['depth', '折射宽度', 2, 40, 1, 'dp'],
+    ['bend', '折射强度', 0, 60, 1, 'dp'],
+    ['shadow', '投影深浅', 0, 1, 0.01, ''],
     ['elevation', '投影高度', 0, 30, 1, 'dp'],
   ]],
-  ['clear', '清玻璃', '按鈕、圖像框（在卡片裡時沿用卡片的模糊和煙燻）', [
+  ['clear', '清玻璃', '按钮、图像框（在卡片里时沿用卡片的模糊和烟熏）', [
     ['lift', '提亮（白色）', 0, 0.4, 0.01, '%'],
-    ['shine', '亮邊', 0, 1, 0.01, ''],
-    ['depth', '折射寬度', 2, 40, 1, 'dp'],
-    ['bend', '折射強度', 0, 60, 1, 'dp'],
+    ['shine', '亮边', 0, 1, 0.01, ''],
+    ['depth', '折射宽度', 2, 40, 1, 'dp'],
+    ['bend', '折射强度', 0, 60, 1, 'dp'],
     ['blur', '直接在背景上的模糊', 0, 40, 1, 'dp'],
   ]],
-  ['lens', '標籤列透鏡', '選取的分頁底下那片', [
+  ['lens', '标签列透镜', '选取的分页底下那片', [
     ['lift', '提亮（白色）', 0, 0.4, 0.01, '%'],
-    ['shine', '亮邊', 0, 2, 0.05, ''],
-    ['depth', '折射寬度', 2, 30, 1, 'dp'],
-    ['bend', '折射強度', 0, 30, 1, 'dp'],
+    ['shine', '亮边', 0, 2, 0.05, ''],
+    ['depth', '折射宽度', 2, 30, 1, 'dp'],
+    ['bend', '折射强度', 0, 30, 1, 'dp'],
   ]],
-  ['pill', '分段控制選取膠囊', '', [
+  ['pill', '分段控制选取胶囊', '', [
     ['fill', '白色填充', 0, 0.5, 0.01, '%'],
-    ['rim', '亮邊', 0, 1, 0.01, '%'],
+    ['rim', '亮边', 0, 1, 0.01, '%'],
   ]],
-  ['knob', '滑桿／開關圓鈕', '', [
+  ['knob', '滑杆／开关圆钮', '', [
     ['fill', '白色填充', 0, 1, 0.01, '%'],
-    ['rim', '亮邊', 0, 1, 0.01, '%'],
+    ['rim', '亮边', 0, 1, 0.01, '%'],
   ]],
 ];
 
@@ -157,12 +157,12 @@ function changed() {
 document.getElementById('copy').onclick = () => { out.select(); navigator.clipboard?.writeText(out.value); document.execCommand?.('copy'); };
 document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(DEFAULTS)); syncInputs(); changed(); };
 let textHidden = false;
-document.getElementById('toggle').onclick = e => { textHidden = !textHidden; document.getElementById('ui').style.opacity = textHidden ? 0 : 1; e.target.textContent = textHidden ? '顯示文字' : '隱藏文字'; };
+document.getElementById('toggle').onclick = e => { textHidden = !textHidden; document.getElementById('ui').style.opacity = textHidden ? 0 : 1; e.target.textContent = textHidden ? '显示文字' : '隐藏文字'; };
 
-// ============================================================ 畫面配置（仿 APP 控制頁＋一張設定卡）
+// ============================================================ 画面配置（仿 APP 控制页＋一张设定卡）
 const W = 393, H = 852;
 const ui = document.getElementById('ui');
-// 玻璃：kind = card / float / clear / lens；parent = 所在的卡片（清玻璃沿用它的模糊和煙燻）
+// 玻璃：kind = card / float / clear / lens；parent = 所在的卡片（清玻璃沿用它的模糊和烟熏）
 const glass = [];
 function add(kind, x, y, w, h, r, parent) { const g = { kind, x, y, w, h, r, parent }; glass.push(g); return g; }
 function el(html, x, y, w, h, cls = 't', style = '') {
@@ -174,27 +174,27 @@ function el(html, x, y, w, h, cls = 't', style = '') {
 let pillEl, knobEl;
 function build() {
   ui.innerHTML = ''; glass.length = 0;
-  el('鍵鼠映射', 24, 58, 0, 0, 'wall', 'font-size:34px;font-weight:700');
+  el('键鼠映射', 24, 58, 0, 0, 'wall', 'font-size:34px;font-weight:700');
   const c1 = add('card', 16, 118, 361, 140, 'card');
-  el('全部連線正常', 36, 136, 0, 0, 't', 'font-size:22px;font-weight:700');
-  el('映射中，可以進入遊戲。', 36, 168, 0, 0, 't', 'font-size:15px');
+  el('全部连线正常', 36, 136, 0, 0, 't', 'font-size:22px;font-weight:700');
+  el('映射中，可以进入游戏。', 36, 168, 0, 0, 't', 'font-size:15px');
   const nw = (321 - 3 * 26) / 4;
-  ['鍵鼠', 'S3-A', 'S3-B', '手機'].forEach((s, i) => {
+  ['键鼠', 'S3-A', 'S3-B', '手机'].forEach((s, i) => {
     el(s, 36 + i * (nw + 26), 198, nw, 46, 'node on t');
     if (i < 3) el('', 36 + i * (nw + 26) + nw + 3, 220, 20, 3, '', 'background:#6fdc8c;border-radius:2px');
   });
   const c2 = add('card', 16, 270, 361, 200, 'card');
-  el('射擊遊戲', 36, 288, 0, 0, 't', 'font-size:20px;font-weight:700');
-  el('遊戲模式', 290, 292, 0, 0, 't', 'font-size:15px');
+  el('射击游戏', 36, 288, 0, 0, 't', 'font-size:20px;font-weight:700');
+  el('游戏模式', 290, 292, 0, 0, 't', 'font-size:15px');
   add('clear', 36, 322, 321, 130, 18, c2);
   el('', 70, 392, 34, 34, '', 'border:2px solid #6fdc8c;border-radius:50%;background:rgba(111,220,140,.19)');
   el('', 80, 402, 14, 14, '', 'border:2px solid #6fdc8c;border-radius:50%');
   el('', 220, 340, 90, 62, '', 'background:rgba(108,182,255,.14);border-radius:8px');
-  [['R', 250, 418], ['C', 278, 424], ['空格', 318, 410], ['左鍵', 318, 382], ['F', 300, 356], ['Q', 120, 346], ['E', 140, 366]].forEach(([s, x, y]) => el(s, x, y, 20, 20, 'key'));
+  [['R', 250, 418], ['C', 278, 424], ['空格', 318, 410], ['左键', 318, 382], ['F', 300, 356], ['Q', 120, 346], ['E', 140, 366]].forEach(([s, x, y]) => el(s, x, y, 20, 20, 'key'));
   add('clear', 16, 484, 361, 56, -1);
-  el('啟動懸浮球', 0, 499, 393, 0, 't', 'text-align:center;font-size:18px;font-weight:700');
+  el('启动悬浮球', 0, 499, 393, 0, 't', 'text-align:center;font-size:18px;font-weight:700');
   const c3 = add('card', 16, 552, 361, 210, 'card');
-  el('懸浮球大小', 36, 562, 0, 0, 't', 'font-size:16px');
+  el('悬浮球大小', 36, 562, 0, 0, 't', 'font-size:16px');
   el('', 36, 590, 321, 48, '', 'background:rgba(255,255,255,.06);border-radius:24px');
   pillEl = el('', 36 + 2 + 106, 592, 105, 44, '');
   el('<span>小</span><span style="font-weight:700">中</span><span>大</span>', 38, 592, 317, 44, 'seg t');
@@ -202,13 +202,13 @@ function build() {
   el('', 186, 663, 171, 6, '', 'background:#303138;border-radius:3px');
   knobEl = el('', 168, 654, 36, 24, 'knob');
   const bw = (321 - 12) / 3;
-  ['改名', '複製', '刪除'].forEach((s, i) => {
+  ['改名', '复制', '删除'].forEach((s, i) => {
     add('clear', 36 + i * (bw + 6), 696, bw, 48, -1, c3);
     el(s, 36 + i * (bw + 6), 709, bw, 0, 't', `text-align:center;font-size:16px;color:${i == 2 ? '#ff9a92' : '#6cb6ff'}`);
   });
   const bar = add('float', 62, 774, 270, 66, -1);
   add('lens', 67, 779, 88, 56, -1);
-  [['控制', 111, '#6cb6ff'], ['遊戲', 197, '#fff'], ['設定', 283, '#fff']].forEach(([s, x, c]) => el(s, x - 20, 810, 40, 0, 't', `text-align:center;font-size:11px;font-weight:700;color:${c}`));
+  [['控制', 111, '#6cb6ff'], ['游戏', 197, '#fff'], ['设定', 283, '#fff']].forEach(([s, x, c]) => el(s, x - 20, 810, 40, 0, 't', `text-align:center;font-size:11px;font-weight:700;color:${c}`));
   [['⌁', 111], ['◉', 197], ['☰', 283]].forEach(([s, x]) => el(s, x - 12, 784, 24, 0, 't', 'text-align:center;font-size:18px'));
   add('clear', 325, 50, 48, 48, -1);
   el('＋', 325, 59, 48, 0, 't', 'text-align:center;font-size:22px');
@@ -220,7 +220,7 @@ function layoutDom() {
   knobEl.style.cssText += `;background:rgba(255,255,255,${P.knob.fill});border:1.3px solid rgba(255,255,255,${P.knob.rim});box-shadow:0 1px 3px rgba(0,0,0,.25)`;
 }
 
-// ============================================================ 背景圖與模糊
+// ============================================================ 背景图与模糊
 const img = new Image();
 img.src = '__WALLPAPER__';
 const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -228,7 +228,7 @@ const canvas = document.getElementById('gl');
 canvas.width = W * dpr; canvas.height = H * dpr;
 const gl = canvas.getContext('webgl', { premultipliedAlpha: false, preserveDrawingBuffer: true });
 
-// 和 APP 的 Backdrop 一樣置中裁切，直式圖保留上方 34% 的位置
+// 和 APP 的 Backdrop 一样置中裁切，直式图保留上方 34% 的位置
 function wallpaperCanvas(pad) {
   const c = document.createElement('canvas');
   c.width = (W + 2 * pad) * dpr; c.height = (H + 2 * pad) * dpr;
@@ -237,7 +237,7 @@ function wallpaperCanvas(pad) {
   const left = (bw - cw) / 2, top = Math.max(0, Math.min(bh - ch, bh * .34 - ch * .34));
   const P0 = pad * dpr, w = W * dpr, h = H * dpr;
   x.drawImage(img, left, top, cw, ch, P0, P0, w, h);
-  if (pad) {                                       // 邊緣往外延伸（和 Android 的 CLAMP 一樣），模糊時邊上才不會變透明
+  if (pad) {                                       // 边缘往外延伸（和 Android 的 CLAMP 一样），模糊时边上才不会变透明
     x.drawImage(c, P0, P0, 1, h, 0, P0, P0, h);
     x.drawImage(c, P0 + w - 1, P0, 1, h, P0 + w, P0, P0, h);
     x.drawImage(c, 0, P0, c.width, 1, 0, 0, c.width, P0);
@@ -252,17 +252,17 @@ function blurred(sigma) {
   const c = document.createElement('canvas');
   c.width = W * dpr; c.height = H * dpr;
   const x = c.getContext('2d');
-  x.filter = `blur(${sigma * dpr}px)`;             // CSS blur() 的參數就是標準差
+  x.filter = `blur(${sigma * dpr}px)`;             // CSS blur() 的参数就是标准差
   x.drawImage(src, -pad * dpr, -pad * dpr);
   return c;
 }
 
-// ============================================================ 著色器（照抄 GlassView.LENS，單位換成 dp）
+// ============================================================ 著色器（照抄 GlassView.LENS，单位换成 dp）
 const VS = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }';
 const N = 16;
 const FS = `
 precision highp float;
-uniform sampler2D tex[4];            // 0 清晰  1 卡片模糊  2 浮層模糊  3 清玻璃在背景上的模糊
+uniform sampler2D tex[4];            // 0 清晰  1 卡片模糊  2 浮层模糊  3 清玻璃在背景上的模糊
 uniform vec2 res; uniform float dpr, dim, sat, disp;
 uniform vec4 R[${N}], A[${N}], T[${N}], B[${N}];
 uniform int count;
@@ -274,14 +274,14 @@ vec4 pick(int k, vec2 p) {
 }
 float box(vec2 q, vec2 h, float r) { vec2 a = abs(q) - (h - r); return length(max(a, 0.)) + min(max(a.x, a.y), 0.) - r; }
 void main() {
-  vec2 f = vec2(gl_FragCoord.x, res.y * dpr - gl_FragCoord.y) / dpr;   // 換成 dp，原點在左上
+  vec2 f = vec2(gl_FragCoord.x, res.y * dpr - gl_FragCoord.y) / dpr;   // 换成 dp，原点在左上
   vec3 col = pick(0, f).rgb;
   for (int i = 0; i < ${N}; i++) {
     if (i >= count) break;
     vec2 size = R[i].zw, p = f - R[i].xy;
     float radius = A[i].x; int k = int(A[i].y); float depth = A[i].z, bend = A[i].w;
     float shine = B[i].x, shAlpha = B[i].y, elev = B[i].z, lens = B[i].w;
-    // 投影：高度陰影，往下偏移、越高越散
+    // 投影：高度阴影，往下偏移、越高越散
     if (elev > 0.) {
       float s = box(p - size * .5 - vec2(0., elev * .5), size * .5, radius);
       float sh = shAlpha * .55 * (1. - smoothstep(-elev * .6, elev * 1.6, s));
@@ -348,7 +348,7 @@ function refreshBlur() {
   want.forEach((s, i) => { if (lastBlur[i] !== s) { upload(i, blurred(s)); lastBlur[i] = s; } });
   dirtyBlur = false;
 }
-// 和 GlassView.Glass.over 一樣：先染 under 再疊 top
+// 和 GlassView.Glass.over 一样：先染 under 再叠 top
 function over(u, t) {
   const a = u[3], w = t[3], A = 1 - (1 - a) * (1 - w);
   if (A <= 0) return [0, 0, 0, 0];
@@ -385,7 +385,7 @@ function draw() {
 }
 build();
 out.value = JSON.stringify(P, null, 2);
-try { if (!gl) throw new Error('瀏覽器不支援 WebGL'); setup(); } catch (e) { document.getElementById('err').textContent = '預覽無法啟動：' + e.message; }
+try { if (!gl) throw new Error('浏览器不支援 WebGL'); setup(); } catch (e) { document.getElementById('err').textContent = '预览无法启动：' + e.message; }
 img.onload = () => { dirtyBlur = true; lastBlur = []; draw(); };
 if (img.complete) img.onload();
 </script>

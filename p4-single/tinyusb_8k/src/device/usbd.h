@@ -1084,7 +1084,7 @@ bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_requ
 
 // CDC-NCM Descriptor Template
 // Interface number, description string index, MAC address string index, EP notification address and size, EP data address (out, in), and size, max segment size, EP notification bInterval, capability.
-// 本專案加的（和樂鑫 0.21.0~6 相同）：只給 9 個參數時補上預設的通知間隔和能力，esp_tinyusb 和 usb_net.c 都這樣用
+// 本专案加的（和乐鑫 0.21.0~6 相同）：只给 9 个参数时补上预设的通知间隔和能力，esp_tinyusb 和 usb_net.c 都这样用
 #define TUD_CDC_NCM_DESCRIPTOR(...) \
   TU_XSTRCAT(TUD_CDC_NCM_DESCRIPTOR_arg, TU_ARGS_NUM(__VA_ARGS__))(__VA_ARGS__)
 

@@ -1,5 +1,5 @@
 set(B ../../touch-side/main)
-# 網頁：和 S3-B 同一份 CHY.html，web_p4.py 換成 P4 的說法（沒有 Wi-Fi、沒有 S3-A）。手機經 USB 網卡打開，見 usb_net.c
+# 网页：和 S3-B 同一份 CHY.html，web_p4.py 换成 P4 的说法（没有 Wi-Fi、没有 S3-A）。手机经 USB 网卡打开，见 usb_net.c
 set(W "${CMAKE_CURRENT_BINARY_DIR}/web")
 set(T ../../touch-side/web)
 if(KM_NO_PHONE)
@@ -13,7 +13,7 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT KM_NO_PHONE)
                     COMMAND_ERROR_IS_FATAL ANY)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${T}/CHY.html" "${CMAKE_CURRENT_SOURCE_DIR}/../web_p4.py")
 endif()
-# 8K 滑鼠實驗版：idf.py -B build-8k -DKM_8K=1 build。高速口改用 TinyUSB 當主機（input_8k.c 取代 kminput.c），不鎖全速
+# 8K 滑鼠实验版：idf.py -B build-8k -DKM_8K=1 build。高速口改用 TinyUSB 当主机（input_8k.c 取代 kminput.c），不锁全速
 if(KM_8K)
     set(INPUT "input_8k.c")
 else()
@@ -25,13 +25,13 @@ idf_component_register(SRCS "${B}/main.c" "${B}/usb.c" "${B}/applink.c" "${B}/us
                                 esp_netif esp_event esp_http_server bootloader_support mbedtls
                        EMBED_TXTFILES ${PAGES})
 target_compile_definitions(${COMPONENT_LIB} PRIVATE KM_SINGLE=1)
-# 上板測試：idf.py -B build-test -DKM_NO_PHONE=1 build。不開手機 USB，FUSB 留給電腦看鍵鼠日誌（hosttest.c）
+# 上板测试：idf.py -B build-test -DKM_NO_PHONE=1 build。不开手机 USB，FUSB 留给电脑看键鼠日志（hosttest.c）
 if(KM_NO_PHONE)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE KM_NO_PHONE=1)
 endif()
 if(KM_8K)
-    # 8K 版整套換成 tinyusb_8k/（官方較新版，原因見那裡的 README）：元件的來源檔和標頭路徑都改指過去，managed_components 不動。
-    # 不定義 CFG_TUSB_RHPORT1_MODE，免得 esp_tinyusb 啟動手機那邊時連主機一起啟動。主機用 DMA，手機那邊照舊
+    # 8K 版整套换成 tinyusb_8k/（官方较新版，原因见那里的 README）：元件的来源档和标头路径都改指过去，managed_components 不动。
+    # 不定义 CFG_TUSB_RHPORT1_MODE，免得 esp_tinyusb 启动手机那边时连主机一起启动。主机用 DMA，手机那边照旧
     idf_component_get_property(TUSB espressif__tinyusb COMPONENT_LIB)
     idf_component_get_property(TUSB_DIR espressif__tinyusb COMPONENT_DIR)
     get_filename_component(NEW "${CMAKE_CURRENT_SOURCE_DIR}/../tinyusb_8k" ABSOLUTE)
@@ -47,7 +47,7 @@ if(KM_8K)
                                CFG_TUH_DWC2_ENDPOINT_MAX=32 CFG_TUH_DWC2_DMA_ENABLE=1 CFG_TUH_MEM_DCACHE_LINE_SIZE=64
                                "CFG_TUH_MEM_ALIGN=__attribute__((aligned(64)))")
 else()
-    # HUSB 鎖在全速（husb_fullspeed.c）：驅動重設控制器後都要再設一次
+    # HUSB 锁在全速（husb_fullspeed.c）：驱动重设控制器后都要再设一次
     target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=usb_dwc_hal_init" "-Wl,--wrap=usb_dwc_hal_core_soft_reset"
                           "-u __wrap_usb_dwc_hal_init")
 endif()

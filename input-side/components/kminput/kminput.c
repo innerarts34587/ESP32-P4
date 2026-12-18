@@ -1,5 +1,5 @@
-// USB Host 讀取鍵鼠（可經 Hub），整理成 kmlink_state_t；S3-A 和 P4 單板共用。
-// 骨架來自 ESP-IDF 官方範例 examples/peripherals/usb/host/hid（Unlicense / CC0-1.0）。
+// USB Host 读取键鼠（可经 Hub），整理成 kmlink_state_t；S3-A 和 P4 单板共用。
+// 骨架来自 ESP-IDF 官方范例 examples/peripherals/usb/host/hid（Unlicense / CC0-1.0）。
 #include "kminput.h"
 #include <inttypes.h>
 #include <string.h>
@@ -21,21 +21,21 @@
 static const char *TAG = "input";
 
 #if CONFIG_IDF_TARGET_ESP32P4
-#define DWC USB_DWC_HS           // P4 用高速口（HUSB）讀鍵鼠
+#define DWC USB_DWC_HS           // P4 用高速口（HUSB）读键鼠
 #else
 #define DWC USB_DWC
 #endif
-#define MAX_IFACES  6            // 最多同時開幾個介面；真正的上限是 USB 通道
+#define MAX_IFACES  6            // 最多同时开几个介面；真正的上限是 USB 通道
 
 typedef struct {
     hid_host_device_handle_t handle;   // NULL = 空位
-    uint8_t addr;                      // USB 地址：分辨是不是同一個設備的介面
-    bool boot;                         // 標準的 Boot 鍵盤或鼠標；false = 靠報告描述符認出來的
-    bool sure;                         // 設備的主介面；false = 附帶的，可能是從不送資料的假鍵盤、假鼠標
+    uint8_t addr;                      // USB 地址：分辨是不是同一个设备的介面
+    bool boot;                         // 标准的 Boot 键盘或鼠标；false = 靠报告描述符认出来的
+    bool sure;                         // 设备的主介面；false = 附带的，可能是从不送资料的假键盘、假鼠标
     bool started;
-    bool kbd, mouse;                   // 能用的是哪一種（一個介面可能兩種都有）
-    bool seen_kbd, seen_mouse;         // 真的送過按鍵、移動
-    hid_iface_t io;                    // 報告怎麼讀，見 hid_iface.h
+    bool kbd, mouse;                   // 能用的是哪一种（一个介面可能两种都有）
+    bool seen_kbd, seen_mouse;         // 真的送过按键、移动
+    hid_iface_t io;                    // 报告怎么读，见 hid_iface.h
     uint8_t mods, keys[6], buttons;
 } iface_t;
 
@@ -48,17 +48,17 @@ static uint32_t now_ms(void) { return (uint32_t)(xTaskGetTickCount() * portTICK_
 
 static QueueHandle_t events;
 static void (*changed)(void);
-static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;   // 保護以下狀態
+static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;   // 保护以下状态
 static iface_t ifaces[MAX_IFACES];
 static uint16_t acc_x, acc_y, acc_wheel;
 static uint32_t mouse_reports;
-static uint8_t usb_diag = KMLINK_D_TRYING;   // 現在認到什麼程度，經 diag 送出去
-static uint8_t transfer_errors;              // 診斷：USB 傳輸錯誤次數，經 flags 高 6 位送給 S3-B
+static uint8_t usb_diag = KMLINK_D_TRYING;   // 现在认到什么程度，经 diag 送出去
+static uint8_t transfer_errors;              // 诊断：USB 传输错误次数，经 flags 高 6 位送给 S3-B
 
-// ---------------------------------------------------------------- HID 報告
+// ---------------------------------------------------------------- HID 报告
 
-// 診斷（2026-12-09 iOS 測試：按住兩鍵時手指一起放開又按下）：鍵盤原始報告有變化、或 USB 傳輸出錯時，
-// 從 COM 口印一行。內容只有按鍵碼。查完把 KBD_TRACE 改成 0。
+// 诊断（2026-12-09 iOS 测试：按住两键时手指一起放开又按下）：键盘原始报告有变化、或 USB 传输出错时，
+// 从 COM 口印一行。内容只有按键码。查完把 KBD_TRACE 改成 0。
 #define KBD_TRACE 0
 #if KBD_TRACE
 static uint8_t trace_last[MAX_IFACES][8];
@@ -70,7 +70,7 @@ static void on_input(iface_t *f, const uint8_t *d, size_t len)
 #if KBD_TRACE
     const int fi = f - ifaces;
     if (f->kbd && len >= 8 && memcmp(trace_last[fi], d, 8)) {
-        ESP_LOGI(TAG, "RAW 介面%d len=%u 重複%" PRIu32 " | %02X %02X | %02X %02X %02X %02X %02X %02X", fi, (unsigned)len,
+        ESP_LOGI(TAG, "RAW 介面%d len=%u 重复%" PRIu32 " | %02X %02X | %02X %02X %02X %02X %02X %02X", fi, (unsigned)len,
                  trace_same[fi], d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]);
         memcpy(trace_last[fi], d, 8);
         trace_same[fi] = 0;
@@ -94,7 +94,7 @@ static void on_input(iface_t *f, const uint8_t *d, size_t len)
     portEXIT_CRITICAL(&lock);
 }
 
-static volatile bool room;                                // 有介面拔掉了，沒通道可開的可以再試
+static volatile bool room;                                // 有介面拔掉了，没通道可开的可以再试
 
 static void free_iface(iface_t *f)
 {
@@ -111,7 +111,7 @@ static void release_keys(iface_t *f)
     portEXIT_CRITICAL(&lock);
 }
 
-// 在 HID 驅動的任務裡執行，不能在這裡發 USB 控制請求
+// 在 HID 驱动的任务里执行，不能在这里发 USB 控制请求
 static void interface_cb(hid_host_device_handle_t h, const hid_host_interface_event_t event, void *arg)
 {
     iface_t *f = arg;
@@ -124,9 +124,9 @@ static void interface_cb(hid_host_device_handle_t h, const hid_host_interface_ev
         break;
     }
     case HID_HOST_INTERFACE_EVENT_TRANSFER_ERROR: {
-        // 先當成全部放開（避免卡鍵）；鍵盤設了 SET_IDLE 會定時重送目前狀態，按著的鍵約 100 ms 內自己回來
+        // 先当成全部放开（避免卡键）；键盘设了 SET_IDLE 会定时重送目前状态，按著的键约 100 ms 内自己回来
 #if KBD_TRACE
-        ESP_LOGW(TAG, "ERR 介面%d 傳輸錯誤，先全部放開", (int)(f - ifaces));
+        ESP_LOGW(TAG, "ERR 介面%d 传输错误，先全部放开", (int)(f - ifaces));
         memset(trace_last[f - ifaces], 0, 8);
 #endif
         release_keys(f);
@@ -138,7 +138,7 @@ static void interface_cb(hid_host_device_handle_t h, const hid_host_interface_ev
         break;
     }
     case HID_HOST_INTERFACE_EVENT_DISCONNECTED:
-        if (f->kbd || f->mouse) ESP_LOGI(TAG, "%s已拔出", f->kbd ? "鍵盤" : "鼠標");
+        if (f->kbd || f->mouse) ESP_LOGI(TAG, "%s已拔出", f->kbd ? "键盘" : "鼠标");
         hid_host_device_close(h);
         free_iface(f);
         room = true;
@@ -149,12 +149,12 @@ static void interface_cb(hid_host_device_handle_t h, const hid_host_interface_ev
     if (changed) changed();
 }
 
-// ---------------------------------------------------------------- 設備連接
+// ---------------------------------------------------------------- 设备连接
 
 static void set_protocol(hid_host_device_handle_t h, bool boot)
 {
     if (hid_class_request_set_protocol(h, boot ? HID_REPORT_PROTOCOL_BOOT : HID_REPORT_PROTOCOL_REPORT) != ESP_OK && boot)
-        ESP_LOGW(TAG, "不接受 Boot 協議，改照描述符讀");
+        ESP_LOGW(TAG, "不接受 Boot 协议，改照描述符读");
 }
 
 static void setup_keyboard(hid_host_device_handle_t h, iface_t *f)
@@ -165,9 +165,9 @@ static void setup_keyboard(hid_host_device_handle_t h, iface_t *f)
     const bool boot = hid_iface_boot_keyboard(&io, desc, len);
     f->io = io;
     set_protocol(h, boot);
-    if (!boot) ESP_LOGI(TAG, "鍵盤照描述符讀（帶 Report ID%s）", io.mouse ? "，同一個介面也有鼠標" : "");
-    // 每 100 ms（25 × 4 ms）重送一次目前狀態，不只在按鍵改變時才送：傳輸出錯被清掉的按鍵會自己恢復，
-    // 不用放開重按。不支援的鍵盤會回錯誤，那就維持只在改變時送。
+    if (!boot) ESP_LOGI(TAG, "键盘照描述符读（带 Report ID%s）", io.mouse ? "，同一个介面也有鼠标" : "");
+    // 每 100 ms（25 × 4 ms）重送一次目前状态，不只在按键改变时才送：传输出错被清掉的按键会自己恢复，
+    // 不用放开重按。不支援的键盘会回错误，那就维持只在改变时送。
     if (hid_class_request_set_idle(h, 25, 0) != ESP_OK) hid_class_request_set_idle(h, 0, 0);
 }
 
@@ -179,11 +179,11 @@ static void setup_mouse(hid_host_device_handle_t h, iface_t *f)
     const bool boot = hid_iface_boot_mouse(&io, desc, len);
     f->io = io;
     set_protocol(h, boot);
-    if (boot) ESP_LOGW(TAG, "看不懂鼠標描述符，改用 Boot 格式（側鍵不可用）");
-    else ESP_LOGI(TAG, "鼠標：%u 鍵，X/Y %u 位，滾輪%s", io.layout.buttons.size, io.layout.x.size, io.layout.wheel.size ? "有" : "無");
+    if (boot) ESP_LOGW(TAG, "看不懂鼠标描述符，改用 Boot 格式（侧键不可用）");
+    else ESP_LOGI(TAG, "鼠标：%u 键，X/Y %u 位，滚轮%s", io.layout.buttons.size, io.layout.x.size, io.layout.wheel.size ? "有" : "无");
 }
 
-// 開介面前後的共用資訊，給 iface_order.c 排次序
+// 开介面前后的共用资讯，给 iface_order.c 排次序
 static void list_open(iface_info_t o[MAX_IFACES])
 {
     portENTER_CRITICAL(&lock);
@@ -207,7 +207,7 @@ static iface_t *open_iface(hid_host_device_handle_t h, const hid_host_dev_params
     const hid_host_device_config_t cfg = {.callback = interface_cb, .callback_arg = f};
     esp_err_t err = hid_host_device_open(h, &cfg);
     if (err == ESP_OK) return f;
-    ESP_LOGW(TAG, "設備 %u 介面 %u 打不開：%s（可能 USB 通道不足）", p->addr, p->iface_num, esp_err_to_name(err));
+    ESP_LOGW(TAG, "设备 %u 介面 %u 打不开：%s（可能 USB 通道不足）", p->addr, p->iface_num, esp_err_to_name(err));
     free_iface(f);
     return NULL;
 }
@@ -218,19 +218,19 @@ static bool close_iface(iface_t *f)
     bool was_started = f->started;
     if (hid_host_device_close(h) != ESP_OK) { if (was_started) hid_host_device_start(h); return false; }
     free_iface(f);
-    ESP_LOGW(TAG, "USB 通道不夠，關掉一個沒用過的附帶介面，讓給真正的鍵鼠");
+    ESP_LOGW(TAG, "USB 通道不够，关掉一个没用过的附带介面，让给真正的键鼠");
     return true;
 }
 
-// 還沒開的介面。報到後先不開，等 USB 安靜下來（同時插著的都認完）再照 iface_order.h 的次序開：
-// 一來真正的鍵鼠先拿到通道，二來低速鍵盤一開始讀，同一個 Hub 上的低速鼠標就容易識別失敗（晶片一個時段只能發一次低速封包）
-typedef struct { hid_host_device_handle_t handle; uint8_t addr, iface, proto, tries; bool boot, first, stuck; uint32_t at; } wait_t;   // stuck：沒有通道可開，等有空位
+// 还没开的介面。报到后先不开，等 USB 安静下来（同时插著的都认完）再照 iface_order.h 的次序开：
+// 一来真正的键鼠先拿到通道，二来低速键盘一开始读，同一个 Hub 上的低速鼠标就容易识别失败（晶片一个时段只能发一次低速封包）
+typedef struct { hid_host_device_handle_t handle; uint8_t addr, iface, proto, tries; bool boot, first, stuck; uint32_t at; } wait_t;   // stuck：没有通道可开，等有空位
 #define WAITS     12
 static wait_t waits[WAITS];
-static uint32_t last_connect;                              // 最後一次有介面報到
-#define QUIET_MS  400       // 這麼久沒有新介面、也沒有設備還在識別，就開始開
-#define WAIT_MAX  3000      // 有設備卡在識別時最多等這麼久
-#define SETTLE_MS 2000      // 有標準介面的設備的其他介面，等 USB 安靜這麼久才看
+static uint32_t last_connect;                              // 最后一次有介面报到
+#define QUIET_MS  400       // 这么久没有新介面、也没有设备还在识别，就开始开
+#define WAIT_MAX  3000      // 有设备卡在识别时最多等这么久
+#define SETTLE_MS 2000      // 有标准介面的设备的其他介面，等 USB 安静这么久才看
 #define OPEN_TRIES 3
 
 static bool still_there(const wait_t *w)
@@ -255,11 +255,11 @@ static void on_connected(hid_host_device_handle_t h)
         else if (!slot) slot = w;
     }
     for (int i = 0; i < MAX_IFACES; i++) first &= !ifaces[i].handle || !ifaces[i].boot || ifaces[i].addr != p.addr;
-    if (!slot) { ESP_LOGW(TAG, "介面太多，略過"); return; }
+    if (!slot) { ESP_LOGW(TAG, "介面太多，略过"); return; }
     *slot = (wait_t){.handle = h, .addr = p.addr, .iface = p.iface_num, .proto = p.proto, .boot = boot, .first = first, .at = last_connect};
 }
 
-// 打開並設定好，先不開始讀。回傳 false = 打不開，下次再試
+// 打开并设定好，先不开始读。回传 false = 打不开，下次再试
 static bool open_one(const wait_t *w, int rank)
 {
     const hid_host_dev_params_t p = {.addr = w->addr, .iface_num = w->iface};
@@ -275,16 +275,16 @@ static bool open_one(const wait_t *w, int rank)
         o[f - ifaces].used = false;                        // 自己不算
         iface_have(&me, o, MAX_IFACES, &kbd, &mouse);
         size_t len = 0;
-        const uint8_t *desc = hid_host_get_report_descriptor(w->handle, &len);   // 驅動規定要先打開才能讀
+        const uint8_t *desc = hid_host_get_report_descriptor(w->handle, &len);   // 驱动规定要先打开才能读
         hid_iface_t io;
-        if (!hid_iface_other(&io, desc, len, kbd, mouse)) {                      // 不是鍵鼠，把通道還回去
+        if (!hid_iface_other(&io, desc, len, kbd, mouse)) {                      // 不是键鼠，把通道还回去
             if (f->handle) { hid_host_device_close(w->handle); free_iface(f); }
             return true;
         }
         f->io = io;
     }
     portENTER_CRITICAL(&lock);
-    if (f->handle) { f->kbd = f->io.kbd; f->mouse = f->io.mouse; }               // 設定到一半被拔掉就不算
+    if (f->handle) { f->kbd = f->io.kbd; f->mouse = f->io.mouse; }               // 设定到一半被拔掉就不算
     portEXIT_CRITICAL(&lock);
     return true;
 }
@@ -329,16 +329,16 @@ static void open_waiting(uint32_t now)
         else if (++l->tries >= OPEN_TRIES) l->stuck = true;
     }
 
-    for (int i = 0; i < MAX_IFACES; i++) {                 // 全部設定好才一起開始讀
+    for (int i = 0; i < MAX_IFACES; i++) {                 // 全部设定好才一起开始读
         iface_t *f = &ifaces[i];
         hid_host_device_handle_t h = f->handle;
         if (!h || f->started) continue;
         f->started = true;
         esp_err_t err = hid_host_device_start(h);
-        ESP_LOGI(TAG, "設備 %u：%s %s%s%s", f->addr, f->kbd && f->mouse ? "鍵盤＋鼠標" : f->kbd ? "鍵盤" : "鼠標",
-                 err == ESP_OK ? "就緒" : esp_err_to_name(err), f->boot ? "" : "（非 Boot）", f->sure ? "" : "（附帶介面）");
+        ESP_LOGI(TAG, "设备 %u：%s %s%s%s", f->addr, f->kbd && f->mouse ? "键盘＋鼠标" : f->kbd ? "键盘" : "鼠标",
+                 err == ESP_OK ? "就绪" : esp_err_to_name(err), f->boot ? "" : "（非 Boot）", f->sure ? "" : "（附带介面）");
         if (err == ESP_OK || !f->handle) continue;
-        hid_host_device_close(h);                          // 收不到報告就不算接上，交給 watch_usb 重試
+        hid_host_device_close(h);                          // 收不到报告就不算接上，交给 watch_usb 重试
         free_iface(f);
     }
 }
@@ -362,10 +362,10 @@ static void usb_lib_task(void *arg)
     }
 }
 
-// ---------------------------------------------------------------- 認不到鍵鼠時自動重試
+// ---------------------------------------------------------------- 认不到键鼠时自动重试
 
-static usb_host_client_handle_t client;                    // 只用來看接了哪些設備，鍵鼠還是 HID 驅動在管
-static RTC_NOINIT_ATTR uint32_t restarts;                   // 為了救 USB 連續重新開機幾次；斷電後是亂數，所以高位放標記
+static usb_host_client_handle_t client;                    // 只用来看接了哪些设备，键鼠还是 HID 驱动在管
+static RTC_NOINIT_ATTR uint32_t restarts;                   // 为了救 USB 连续重新开机几次；断电后是乱数，所以高位放标记
 #define RESTART_MARK 0x55534200u
 static int restart_max = 3, flg_pin = -1;
 static void (*restart_fn)(void);
@@ -375,24 +375,24 @@ void kminput_overcurrent_pin(int gpio) { flg_pin = gpio; }
 
 static void client_cb(const usb_host_client_event_msg_t *msg, void *arg) {}
 
-// 以下用連結器的 --wrap 接在 ESP-IDF 的 USB 主機裡（見 CMakeLists.txt），都在 usb_lib 任務執行；同 S3-A 的 main.c。
-// 簽名要和 ESP-IDF 的 usbh.h、ext_hub.h 一致（5.5.1 和 5.5.6 核對過相同），換版本時要再核對。
-static volatile uint8_t hub_fails;                         // Hub 上識別失敗的次數，重新連接時歸零
-static bool skipping;                                      // 這次關口是我們自己略過的，不是失敗
+// 以下用连结器的 --wrap 接在 ESP-IDF 的 USB 主机里（见 CMakeLists.txt），都在 usb_lib 任务执行；同 S3-A 的 main.c。
+// 签名要和 ESP-IDF 的 usbh.h、ext_hub.h 一致（5.5.1 和 5.5.6 核对过相同），换版本时要再核对。
+static volatile uint8_t hub_fails;                         // Hub 上识别失败的次数，重新连接时归零
+static bool skipping;                                      // 这次关口是我们自己略过的，不是失败
 
 esp_err_t usbh_dev_get_info(usb_device_handle_t dev, usb_device_info_t *info);
 esp_err_t __real_usbh_dev_set_config_desc(usb_device_handle_t dev, const usb_config_desc_t *cfg);
 esp_err_t __wrap_usbh_dev_set_config_desc(usb_device_handle_t dev, const usb_config_desc_t *cfg)
 {
-    // 擴展塢自帶的讀卡器、網卡等既耗電又佔 USB 通道。
-    // 在這裡回錯誤，驅動就照識別失敗處理：關掉那個口、還回通道。直接插在 USB 口上的不略過，才說得出「不是鍵盤或鼠標」
+    // 扩展坞自带的读卡器、网卡等既耗电又占 USB 通道。
+    // 在这里回错误，驱动就照识别失败处理：关掉那个口、还回通道。直接插在 USB 口上的不略过，才说得出「不是键盘或鼠标」
     usb_device_info_t info;
     if (!usb_config_useful((const uint8_t *)cfg, cfg->wTotalLength) && usbh_dev_get_info(dev, &info) == ESP_OK && info.parent.dev_hdl) {
-        ESP_LOGI(TAG, "Hub 上有不是鍵鼠的設備，略過，把電源與通道留給鍵鼠");
+        ESP_LOGI(TAG, "Hub 上有不是键鼠的设备，略过，把电源与通道留给键鼠");
         skipping = true;
         return ESP_ERR_NOT_SUPPORTED;
     }
-    usb_config_trim((uint8_t *)cfg, cfg->wTotalLength);      // 拿掉無用的輸出端點，並把間隔 0 改成 10 ms
+    usb_config_trim((uint8_t *)cfg, cfg->wTotalLength);      // 拿掉无用的输出端点，并把间隔 0 改成 10 ms
     return __real_usbh_dev_set_config_desc(dev, cfg);
 }
 
@@ -400,7 +400,7 @@ esp_err_t __real_ext_hub_port_disable(void *hub, uint8_t port);
 esp_err_t __wrap_ext_hub_port_disable(void *hub, uint8_t port)
 {
     if (!skipping) {
-        ESP_LOGW(TAG, "Hub 第 %u 口的設備識別失敗", port);
+        ESP_LOGW(TAG, "Hub 第 %u 口的设备识别失败", port);
         if (hub_fails < 255) hub_fails++;
     }
     skipping = false;
@@ -437,7 +437,7 @@ static void look(usb_seen_t *s)
     s->devices = info.num_devices;
     s->ready = n;
     s->channels += info.num_devices;
-    if (s->kbd && s->mouse) return;                         // 都正常就不用再細看
+    if (s->kbd && s->mouse) return;                         // 都正常就不用再细看
     for (int i = 0; i < n; i++) {
         usb_device_handle_t d;
         const usb_device_desc_t *desc;
@@ -453,39 +453,39 @@ static int device_count(void)
     return usb_host_lib_info(&info) == ESP_OK ? info.num_devices : 0;
 }
 
-// 等於幫用戶拔插一次。5V 是板子直接接的，關不掉；這裡是讓 USB 口斷開再連，Hub 和鍵鼠會重新報到
+// 等于帮用户拔插一次。5V 是板子直接接的，关不掉；这里是让 USB 口断开再连，Hub 和键鼠会重新报到
 static void reconnect(void)
 {
     memset(waits, 0, sizeof waits);
     hub_fails = 0;
     if (device_count()) {
-        ESP_LOGW(TAG, "沒認到鍵鼠，重新連接 USB 口");
+        ESP_LOGW(TAG, "没认到键鼠，重新连接 USB 口");
         usb_host_lib_set_root_port_power(false);
         for (int i = 0; i < 40 && device_count(); i++) vTaskDelay(pdMS_TO_TICKS(50));
         vTaskDelay(pdMS_TO_TICKS(300));
-        hub_fails = 0;                                     // 斷開時正在識別的也會算一次失敗，不要帶到這一輪
+        hub_fails = 0;                                     // 断开时正在识别的也会算一次失败，不要带到这一轮
         for (int i = 0; i < 20 && !device_count(); i++) {
             if (usb_host_lib_set_root_port_power(true) == ESP_OK) return;
             vTaskDelay(pdMS_TO_TICKS(50));
         }
-        restarts = RESTART_MARK;                           // 口已經關了，一定要重新開機
+        restarts = RESTART_MARK;                           // 口已经关了，一定要重新开机
     } else if ((restarts & 0xFF) >= restart_max) return;
-    // 有東西接著，驅動卻一個設備都沒有登記：這時關電源會讓驅動當掉，直接重新開機
-    ESP_LOGW(TAG, "USB 驅動沒有反應，重新開機");
+    // 有东西接著，驱动却一个设备都没有登记：这时关电源会让驱动当掉，直接重新开机
+    ESP_LOGW(TAG, "USB 驱动没有反应，重新开机");
     restarts++;
     if (restart_fn) restart_fn();
     esp_restart();
 }
 
-// 上次是電壓不足重啟的：開機後這麼久都說「耗電太大」。鍵鼠帶不動時板子會反覆重啟、鍵鼠燈一直閃，用戶看不到原因
+// 上次是电压不足重启的：开机后这么久都说「耗电太大」。键鼠带不动时板子会反复重启、键鼠灯一直闪，用户看不到原因
 #define BROWNOUT_SHOW_MS 20000
 
-static volatile bool hide_doubtful;   // 有設備識別失敗時，沒送過資料的附帶介面不算接上，不然 APP 會說鼠標正常
+static volatile bool hide_doubtful;   // 有设备识别失败时，没送过资料的附带介面不算接上，不然 APP 会说鼠标正常
 
 static void watch_usb(void)
 {
-    static const char *const WHY[] = {"", "USB 口沒有設備（沒插、沒有電或轉接頭不通）", "正在識別", "設備識別失敗，自動重試中", "只認到 Hub，上面沒有鍵鼠",
-                                      "認到設備，但不是鍵盤或鼠標", "設備太多，USB 通道用完", "過流", "正常"};
+    static const char *const WHY[] = {"", "USB 口没有设备（没插、没有电或转接头不通）", "正在识别", "设备识别失败，自动重试中", "只认到 Hub，上面没有键鼠",
+                                      "认到设备，但不是键盘或鼠标", "设备太多，USB 通道用完", "过流", "正常"};
     static usb_watch_t w;
     static uint32_t last;
     if (now_ms() - last < 250) return;
@@ -498,14 +498,14 @@ static void watch_usb(void)
     bool again = usb_watch(&w, &s, last, &d);
     if (d != KMLINK_D_OK && last < BROWNOUT_SHOW_MS && esp_reset_reason() == ESP_RST_BROWNOUT) d = KMLINK_D_OVERCURRENT;
     if (d != usb_diag) {
-        ESP_LOGI(TAG, "USB 狀態：%s（設備 %u、完成 %u、失敗 %u、Hub %u、通道 %u/%d）", WHY[d], s.devices, s.ready, s.fails, s.hubs, s.channels, USB_CHANNELS);
+        ESP_LOGI(TAG, "USB 状态：%s（设备 %u、完成 %u、失败 %u、Hub %u、通道 %u/%d）", WHY[d], s.devices, s.ready, s.fails, s.hubs, s.channels, USB_CHANNELS);
         usb_diag = d;
     }
     if (s.kbd || s.mouse) restarts = RESTART_MARK;
     if (again) reconnect();
 }
 
-// ---------------------------------------------------------------- 發送
+// ---------------------------------------------------------------- 发送
 
 void kminput_snapshot(kmlink_state_t *s)
 {
@@ -543,9 +543,9 @@ static void event_task(void *arg)
             vTaskDelay(pdMS_TO_TICKS(10));
             hid_host_dev_params_t p;
             if (hid_host_device_get_params(ev.handle, &p) != ESP_OK) continue;   // 已拔出
-            ESP_LOGW(TAG, "設備 %u 傳輸錯誤，重新啟動", p.addr);
+            ESP_LOGW(TAG, "设备 %u 传输错误，重新启动", p.addr);
             if (hid_host_device_stop(ev.handle) != ESP_OK || hid_host_device_start(ev.handle) == ESP_OK) continue;
-            for (int i = 0; i < MAX_IFACES; i++) if (ifaces[i].handle == ev.handle) {     // 起不來了：當成沒接上，讓 watch_usb 重試
+            for (int i = 0; i < MAX_IFACES; i++) if (ifaces[i].handle == ev.handle) {     // 起不来了：当成没接上，让 watch_usb 重试
                 hid_host_device_close(ev.handle);
                 free_iface(&ifaces[i]);
             }
@@ -573,7 +573,7 @@ void kminput_start(unsigned peripheral_map, int core, void (*on_change)(void))
     const usb_host_client_config_t cc = {.max_num_event_msg = 10, .async = {.client_event_callback = client_cb}};
     ESP_ERROR_CHECK(usb_host_client_register(&cc, &client));
     if (esp_reset_reason() != ESP_RST_SW || (restarts & ~0xFFu) != RESTART_MARK) restarts = RESTART_MARK;
-    // 插入後的設定（SET_PROTOCOL、SET_IDLE）是控制請求，不能在 HID 驅動的回呼裡做，交給這個任務
+    // 插入后的设定（SET_PROTOCOL、SET_IDLE）是控制请求，不能在 HID 驱动的回呼里做，交给这个任务
     xTaskCreatePinnedToCore(event_task, "kminput", 5120, NULL, 8, NULL, core);
-    ESP_LOGI(TAG, "等待鍵鼠接入");
+    ESP_LOGI(TAG, "等待键鼠接入");
 }

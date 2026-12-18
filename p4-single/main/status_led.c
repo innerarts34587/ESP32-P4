@@ -1,7 +1,7 @@
-// P4 單板的板載 RGB 燈。接手機後 FUSB 不能再看日誌，靠燈色判斷卡在哪一段：
-//   青 = 調鍵位模式（USB 網卡）：常亮 = 手機認到網卡了，閃 = 還沒
-//   紫 = 手機還沒接上（測試版沒有手機，不會亮紫）
-//   紅 = HUSB 沒有設備｜黃 = 有設備但還沒認到鍵鼠｜藍 = 只認到鍵盤或滑鼠其中一個｜綠 = 都認到｜白 = 正在按鍵或移動滑鼠
+// P4 单板的板载 RGB 灯。接手机后 FUSB 不能再看日志，靠灯色判断卡在哪一段：
+//   青 = 调键位模式（USB 网卡）：常亮 = 手机认到网卡了，闪 = 还没
+//   紫 = 手机还没接上（测试版没有手机，不会亮紫）
+//   红 = HUSB 没有设备｜黄 = 有设备但还没认到键鼠｜蓝 = 只认到键盘或滑鼠其中一个｜绿 = 都认到｜白 = 正在按键或移动滑鼠
 #include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -19,7 +19,7 @@ static rmt_encoder_handle_t led_enc;
 
 static void led_init(void)
 {
-    // 10 MHz 計時：0 = 高 0.4 us 低 0.8 us，1 = 高 0.8 us 低 0.4 us
+    // 10 MHz 计时：0 = 高 0.4 us 低 0.8 us，1 = 高 0.8 us 低 0.4 us
     const rmt_bytes_encoder_config_t e = {
         .bit0 = {.level0 = 1, .duration0 = 4, .level1 = 0, .duration1 = 8},
         .bit1 = {.level0 = 1, .duration0 = 8, .level1 = 0, .duration1 = 4},
@@ -30,7 +30,7 @@ static void led_init(void)
     if (rmt_new_bytes_encoder(&e, &led_enc) != ESP_OK || rmt_new_tx_channel(&c, &led_ch) != ESP_OK ||
         rmt_enable(led_ch) != ESP_OK) {
         led_ch = NULL;
-        ESP_LOGW("led", "RGB 燈初始化失敗，只能看日誌");
+        ESP_LOGW("led", "RGB 灯初始化失败，只能看日志");
     }
 }
 
@@ -47,7 +47,7 @@ static void led_show(uint32_t rgb)
 static void led_task(void *phone)
 {
     kmlink_state_t now, prev = {0};
-    int active = 0;                         // 白燈還要亮幾輪（每輪 10 ms）
+    int active = 0;                         // 白灯还要亮几轮（每轮 10 ms）
     led_init();
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(10));

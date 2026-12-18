@@ -1,9 +1,9 @@
-// 固件版本：年月日＋當天第幾版（2 位）。每次要發佈的固件都要加大；S3-B 和 P4 用同一個檔案、各自編譯。
-// 經 USB（PING 回覆，給 APP）和 COM 口（#KM 狀態行，給 Windows 程式）回報，兩邊用它判斷要不要更新。
-// 固件檔裡留一個 "KMFW=版本" 的字串，tools/app_release.py 從固件庫的檔案讀出來寫進 update.json。
+// 固件版本：年月日＋当天第几版（2 位）。每次要发布的固件都要加大；S3-B 和 P4 用同一个档案、各自编译。
+// 经 USB（PING 回复，给 APP）和 COM 口（#KM 状态行，给 Windows 程式）回报，两边用它判断要不要更新。
+// 固件档里留一个 "KMFW=版本" 的字串，tools/app_release.py 从固件库的档案读出来写进 update.json。
 #pragma once
-// 這份固件至少要哪一版 APP（versionCode）才認得，比它舊的 APP 會找不到板子。不寫進固件，只給 app_release.py 用。0 = 都可以
-#define FW_APP_MIN 53  // P4 輪換配對與產品名需要 HYA 3.0.2
+// 这份固件至少要哪一版 APP（versionCode）才认得，比它旧的 APP 会找不到板子。不写进固件，只给 app_release.py 用。0 = 都可以
+#define FW_APP_MIN 53  // P4 轮换配对与产品名需要 HYA 3.0.2
 #define FW_BUILD 2026121806
 #define FW_STR_(x) #x
 #define FW_STR(x) FW_STR_(x)

@@ -16,15 +16,15 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 換包名（2026-12-16）。同一份程式編成兩個 APP（build.sh 的 PKG）：
- *   舊包名 2.9.9：過渡版。從更新清單的 androidNew 拿新包名的 APP 來裝；裝好後讓出 USB，只引導人打開新版。
- *   新包名 3.0.0 起：第一次打開時從舊版搬鍵位和設定（{@link MoveProvider}），再請人卸載舊版。
- * 兩邊都只認用同一把金鑰簽名的對方。
+ * 换包名（2026-12-16）。同一份程式编成两个 APP（build.sh 的 PKG）：
+ *   旧包名 2.9.9：过渡版。从更新清单的 androidNew 拿新包名的 APP 来装；装好后让出 USB，只引导人打开新版。
+ *   新包名 3.0.0 起：第一次打开时从旧版搬键位和设定（{@link MoveProvider}），再请人卸载旧版。
+ * 两边都只认用同一把金钥签名的对方。
  */
 final class Move {
     static final String OLD = "com.diy.keymapper", NEW = "com.hyc.computer";
     static final String AUTHORITY = OLD + ".move";
-    /** 要搬的存檔。boot 只搬「簡化畫面」，update 不搬（兩個 APP 各看各的清單）。 */
+    /** 要搬的存档。boot 只搬「简化画面」，update 不搬（两个 APP 各看各的清单）。 */
     private static final String[] FILES = {"profiles", "hand", "flash", "screen", "boot"};
 
     private static long seenAt = -10_000;
@@ -36,12 +36,12 @@ final class Move {
 
     private static boolean has(Context c, String pkg) {
         PackageManager pm = c.getPackageManager();
-        return pm.checkSignatures(c.getPackageName(), pkg) == PackageManager.SIGNATURE_MATCH;       // 沒裝時是 SIGNATURE_UNKNOWN_PACKAGE
+        return pm.checkSignatures(c.getPackageName(), pkg) == PackageManager.SIGNATURE_MATCH;       // 没装时是 SIGNATURE_UNKNOWN_PACKAGE
     }
 
-    // ------------------------------------------------------------ 舊版這邊
+    // ------------------------------------------------------------ 旧版这边
 
-    /** 我是舊版，而且新版已經裝好：該換人了。每秒會問好幾次，記住 0.9 秒。 */
+    /** 我是旧版，而且新版已经装好：该换人了。每秒会问好几次，记住 0.9 秒。 */
     static synchronized boolean done(Context c) {
         if (isNew(c)) return false;
         long now = SystemClock.elapsedRealtime();
@@ -59,18 +59,18 @@ final class Move {
         return Moved.pack(all);
     }
 
-    /** 打開另一個 APP；打不開回傳 false。 */
+    /** 打开另一个 APP；打不开回传 false。 */
     static boolean open(Context c, String pkg) {
         Intent i = c.getPackageManager().getLaunchIntentForPackage(pkg);
         if (i == null) return false;
         try { c.startActivity(i); return true; } catch (RuntimeException e) { return false; }
     }
 
-    // ------------------------------------------------------------ 新版這邊
+    // ------------------------------------------------------------ 新版这边
 
     static boolean oldHere(Context c) { return isNew(c) && has(c, OLD); }
 
-    /** 還沒從舊版搬過來。一開始就沒有舊版的（新用戶）算搬完了，免得以後又裝了舊版時蓋掉這邊的鍵位。 */
+    /** 还没从旧版搬过来。一开始就没有旧版的（新用户）算搬完了，免得以后又装了旧版时盖掉这边的键位。 */
     static boolean pending(Context c) {
         if (!isNew(c)) return false;
         SharedPreferences p = c.getSharedPreferences("move", 0);
@@ -82,7 +82,7 @@ final class Move {
 
     static void skip(Context c) { c.getSharedPreferences("move", 0).edit().putBoolean("done", true).commit(); }
 
-    /** 搬資料，成功回傳 true。要在 Store 建立之前（或之後重建畫面）呼叫。有些手機會擋住背景啟動舊版，最多等 4 秒。 */
+    /** 搬资料，成功回传 true。要在 Store 建立之前（或之后重建画面）呼叫。有些手机会挡住背景启动旧版，最多等 4 秒。 */
     static boolean pull(Context c) {
         String[] got = {null};
         Thread t = new Thread(() -> {
@@ -91,7 +91,7 @@ final class Move {
                 byte[] b = new byte[16384];
                 for (int n; in != null && (n = in.read(b)) > 0; ) o.write(b, 0, n);
                 synchronized (got) { got[0] = o.toString("UTF-8"); }
-            } catch (IOException | RuntimeException e) { android.util.Log.w("KM", "從舊版搬資料失敗", e); }
+            } catch (IOException | RuntimeException e) { android.util.Log.w("KM", "从旧版搬资料失败", e); }
         }, "move");
         t.start();
         try { t.join(4000); } catch (InterruptedException e) { return false; }
@@ -122,7 +122,7 @@ final class Move {
         return e.commit();
     }
 
-    /** 打開系統的卸載畫面，要使用者自己按確定。 */
+    /** 打开系统的卸载画面，要使用者自己按确定。 */
     static void removeOld(Context c) {
         try { c.startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + OLD))); }
         catch (RuntimeException e) {

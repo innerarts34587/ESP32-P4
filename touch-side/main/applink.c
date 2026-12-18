@@ -9,23 +9,23 @@
 #include "version.h"
 
 static QueueHandle_t key_events;
-static volatile uint8_t cursor_ms = 4;          // 送出游標位置的間隔，預設 120 幀 × 2
+static volatile uint8_t cursor_ms = 4;          // 送出游标位置的间隔，预设 120 帧 × 2
 
 void app_cursor_rate(uint8_t fps)
 {
     if (fps < 30) fps = 30;
     if (fps > 240) fps = 240;
-    uint8_t ms = 500 / fps;                      // 畫面每幀至少收到兩次新位置
+    uint8_t ms = 500 / fps;                      // 画面每帧至少收到两次新位置
     cursor_ms = ms < 2 ? 2 : ms;
 }
 
-// 上一幀送到一半 APP 就沒在讀了，還欠的部分。要先補完才能送下一幀，否則 APP 會把後面的幀當成這一幀的內容，
-// 一直湊不齊，以為板子沒回應。只有 app_task 會用到
-#define FRAME_MAX (5 + PROFILE_MAX_LEN)         // 最長的回覆是鍵位
+// 上一帧送到一半 APP 就没在读了，还欠的部分。要先补完才能送下一帧，否则 APP 会把后面的帧当成这一帧的内容，
+// 一直凑不齐，以为板子没回应。只有 app_task 会用到
+#define FRAME_MAX (5 + PROFILE_MAX_LEN)         // 最长的回复是键位
 static uint8_t tx[FRAME_MAX];
 static uint16_t tx_len, tx_off;
 
-// 送出 tx 剩下的部分，最多等 200 ms；送完回傳 true
+// 送出 tx 剩下的部分，最多等 200 ms；送完回传 true
 static bool push_tx(void)
 {
     TickType_t start = xTaskGetTickCount();
@@ -34,9 +34,9 @@ static bool push_tx(void)
         tx_off += n;
         if (n) continue;
         tud_vendor_write_flush();
-        if (!tud_mounted()) tx_len = tx_off = 0;                                // 重新插線後從頭開始
-        if (!tx_len || xTaskGetTickCount() - start > pdMS_TO_TICKS(200)) {      // APP 沒在讀
-            if (!tx_off) tx_len = 0;                                            // 一個 byte 都沒送：整幀不要了
+        if (!tud_mounted()) tx_len = tx_off = 0;                                // 重新插线后从头开始
+        if (!tx_len || xTaskGetTickCount() - start > pdMS_TO_TICKS(200)) {      // APP 没在读
+            if (!tx_off) tx_len = 0;                                            // 一个 byte 都没送：整帧不要了
             return false;
         }
         vTaskDelay(1);
@@ -56,8 +56,8 @@ static void send_frame(uint8_t cmd, const uint8_t *data, uint16_t len)
     push_tx();
 }
 
-static TickType_t edit_heard;                   // 最後一次收到「保持編輯」
-static bool edit_on;                            // APP 正在編輯
+static TickType_t edit_heard;                   // 最后一次收到「保持编辑」
+static bool edit_on;                            // APP 正在编辑
 
 static void handle(uint8_t cmd, const uint8_t *d, uint16_t len)
 {
@@ -126,7 +126,7 @@ static void app_task(void *arg)
         while (xQueueReceive(key_events, ev, 0)) if (tud_mounted()) send_frame(APP_KEY_EVENT, ev, 2);
 
         TickType_t now = xTaskGetTickCount();
-        // 只送最新位置，避免 USB 壅塞時排隊播放過期軌跡。
+        // 只送最新位置，避免 USB 壅塞时排队播放过期轨迹。
         if (now - sampled >= pdMS_TO_TICKS(cursor_ms)) {
             sampled = now;
             uint8_t cur[5];
@@ -138,11 +138,11 @@ static void app_task(void *arg)
                 sent = now;
             }
         }
-        // APP 編輯中每 0.5 秒送一次「保持編輯」，3 秒沒收到就恢復遊戲（APP 關掉、當掉，或 2.6.2 以前收起動畫時漏送結束）。
-        // 只看這個心跳，不看其他指令：APP 平常一直在送旋轉、游標心跳，看全部指令的話永遠不會逾時
+        // APP 编辑中每 0.5 秒送一次「保持编辑」，3 秒没收到就恢复游戏（APP 关掉、当掉，或 2.6.2 以前收起动画时漏送结束）。
+        // 只看这个心跳，不看其他指令：APP 平常一直在送旋转、游标心跳，看全部指令的话永远不会逾时
         if (edit_on && now - edit_heard > pdMS_TO_TICKS(3000)) { edit_on = false; app_on_edit(EDIT_APP, false); }
-        if (tx_len && !tud_mounted()) tx_len = tx_off = 0;                   // 拔線了，欠的不用補
-        if (n && now - last_rx > pdMS_TO_TICKS(200)) n = 0;                  // 丟棄不完整的幀
+        if (tx_len && !tud_mounted()) tx_len = tx_off = 0;                   // 拔线了，欠的不用补
+        if (n && now - last_rx > pdMS_TO_TICKS(200)) n = 0;                  // 丢弃不完整的帧
 
         uint8_t b;
         if (!tud_vendor_available()) { vTaskDelay(1); continue; }
@@ -169,7 +169,7 @@ void applink_start(void)
 
 void applink_key_event(uint8_t code, bool down)
 {
-    if (!key_events) return;                // 沒有 APP 通道（P4 調鍵位模式）
+    if (!key_events) return;                // 没有 APP 通道（P4 调键位模式）
     const uint8_t ev[2] = {code, down};
     xQueueSend(key_events, ev, 0);
 }
