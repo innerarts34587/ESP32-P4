@@ -39,7 +39,6 @@ import java.io.IOException;
 final class Update {
     static final String BASE = "https://chenhaoyue.top/flasher/app/";
     private static final String LIST = "update.signed";
-    static final String NOTICE = "本软件为抖音（我是学生）闲鱼（我是学生）QQ（陈皓月）开发，如果你是通过购买得来那么恭喜妳被骗了";
 
     /** 清单的签名公钥：平常用的、备用的。私钥在发布的电脑上，见 tools/update_sign.py。换掉就收不到以后的更新。 */
     private static final String[] KEYS = {
