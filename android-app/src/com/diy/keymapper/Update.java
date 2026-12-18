@@ -24,10 +24,6 @@ import java.io.IOException;
  *  androidNew：新包名的 APP（{@link Move}），内容和 android 相同。旧包名的先看它，没有才看 android；新包名的只看它。
  *  两个分开放，是因为 2.9.8 以前的只装得了和自己同包名的，要一直看得到过渡版。
  *
- *   {"seq": 12, "quark": "https://pan.quark.cn/s/…", "quarkCode": "…",
- *    "android": {"code": 48, "version": "2.9.7", "min": 48, "rollout": 100, "sdk": 26, "path": "android/….apk", "size": …, "sha256": "…", "notes": "…"},
- *    "firmware": {"b": {"build": 2026121508, "sha256": "…", "app": 47}, "p4": {…}}}
- *
  * - 现在的版本比 min 旧 = 一定要更新（MainActivity 用更新页盖住整个 APP）。
  * - rollout：只推给百分之几的手机。每支手机自己抽一个 0..99 的数字记著，不上传；一定要更新的和自己按检查的不受影响。
  * - seq 每次发布加一，比看过的旧就不理，别人不能拿以前的清单来挡更新。
